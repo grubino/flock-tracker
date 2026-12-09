@@ -43,8 +43,28 @@ import { useAuth } from './contexts/AuthContext';
 import { createQueryClient, persisterOptions } from './lib/queryPersister';
 import { useTokenRefresh } from './hooks/useTokenRefresh';
 import { useServerVersion } from './hooks/useServerVersion';
+import { isMobileApp } from './mobile/platform';
+import { mobileTheme } from './mobile/theme';
+import EventWizard from './mobile/EventWizard';
+import AnimalWizard from './mobile/AnimalWizard';
+import ExpenseWizard from './mobile/ExpenseWizard';
+import { AnimalsScreen, AnimalScreen } from './mobile/AnimalScreens';
+import { AddPhoto, MoveAnimal } from './mobile/AnimalActions';
+import { TasksScreen, TaskWizard } from './mobile/Tasks';
+import { HomeScreen, MoreScreen } from './mobile/HomeScreens';
 
 const queryClient = createQueryClient();
+
+/** The Android app gets its own one-handed version of some screens. */
+const view = (web: React.ReactElement, mobile: React.ReactElement) => (isMobileApp ? mobile : web);
+
+const mobileOnly = (screen: React.ReactElement) => (
+  <ProtectedRoute>
+    <RoleGuard minRole="user">
+      <Layout>{screen}</Layout>
+    </RoleGuard>
+  </ProtectedRoute>
+);
 
 export const HomePage: React.FC = () => {
   const { user } = useAuth();
@@ -54,8 +74,8 @@ export const HomePage: React.FC = () => {
     return <CustomerDashboard />;
   }
 
-  // Users and admins see the animals list as the home page
-  return <AnimalList />;
+  // Users and admins see the animals list as the home page (big action buttons on Android)
+  return view(<AnimalList />, <HomeScreen />);
 };
 
 // AppContent component that runs inside QueryClientProvider
@@ -68,7 +88,8 @@ const AppContent: React.FC = () => {
 
   return (
     <Router>
-      <OfflineIndicator />
+      {/* The Android layout has its own banner that does not cover buttons */}
+      {!isMobileApp && <OfflineIndicator />}
       <Routes>
                   {/* Public routes */}
                   <Route path="/login" element={<Login />} />
@@ -85,14 +106,14 @@ const AppContent: React.FC = () => {
                   <Route path="/animals" element={
                     <ProtectedRoute>
                       <Layout>
-                        <AnimalList />
+                        {view(<AnimalList />, <AnimalsScreen />)}
                       </Layout>
                     </ProtectedRoute>
                   } />
                   <Route path="/animals/new" element={
                     <ProtectedRoute>
                       <Layout>
-                        <AnimalForm />
+                        {view(<AnimalForm />, <AnimalWizard />)}
                       </Layout>
                     </ProtectedRoute>
                   } />
@@ -108,7 +129,7 @@ const AppContent: React.FC = () => {
                   <Route path="/animals/:id" element={
                     <ProtectedRoute>
                       <Layout>
-                        <AnimalDetail />
+                        {view(<AnimalDetail />, <AnimalScreen />)}
                       </Layout>
                     </ProtectedRoute>
                   } />
@@ -116,7 +137,7 @@ const AppContent: React.FC = () => {
                     <ProtectedRoute>
                       <RoleGuard minRole="user">
                         <Layout>
-                          <AnimalForm isEdit />
+                          {view(<AnimalForm isEdit />, <AnimalWizard isEdit />)}
                         </Layout>
                       </RoleGuard>
                     </ProtectedRoute>
@@ -134,7 +155,7 @@ const AppContent: React.FC = () => {
                     <ProtectedRoute>
                       <RoleGuard minRole="user">
                         <Layout>
-                          <EventForm />
+                          {view(<EventForm />, <EventWizard />)}
                         </Layout>
                       </RoleGuard>
                     </ProtectedRoute>
@@ -152,7 +173,7 @@ const AppContent: React.FC = () => {
                     <ProtectedRoute>
                       <RoleGuard minRole="user">
                         <Layout>
-                          <EventForm isEdit />
+                          {view(<EventForm isEdit />, <EventWizard isEdit />)}
                         </Layout>
                       </RoleGuard>
                     </ProtectedRoute>
@@ -170,7 +191,7 @@ const AppContent: React.FC = () => {
                     <ProtectedRoute>
                       <RoleGuard minRole="user">
                         <Layout>
-                          <ExpenseForm />
+                          {view(<ExpenseForm />, <ExpenseWizard />)}
                         </Layout>
                       </RoleGuard>
                     </ProtectedRoute>
@@ -179,7 +200,7 @@ const AppContent: React.FC = () => {
                     <ProtectedRoute>
                       <RoleGuard minRole="user">
                         <Layout>
-                          <ExpenseForm isEdit />
+                          {view(<ExpenseForm isEdit />, <ExpenseWizard isEdit />)}
                         </Layout>
                       </RoleGuard>
                     </ProtectedRoute>
@@ -389,6 +410,22 @@ const AppContent: React.FC = () => {
                       </RoleGuard>
                     </ProtectedRoute>
                   } />
+                  {/* Screens that exist only in the Android app */}
+                  {isMobileApp && (
+                    <>
+                      <Route path="/tasks" element={mobileOnly(<TasksScreen />)} />
+                      <Route path="/tasks/:id" element={mobileOnly(<TaskWizard />)} />
+                      <Route path="/animals/:id/move" element={mobileOnly(<MoveAnimal />)} />
+                      <Route path="/animals/:id/photo" element={mobileOnly(<AddPhoto />)} />
+                      <Route path="/more" element={
+                        <ProtectedRoute>
+                          <Layout>
+                            <MoreScreen />
+                          </Layout>
+                        </ProtectedRoute>
+                      } />
+                    </>
+                  )}
                   <Route path="*" element={<Navigate to="/" replace />} />
                 </Routes>
               </Router>
@@ -397,7 +434,7 @@ const AppContent: React.FC = () => {
 
 function App() {
   return (
-    <FluentProvider theme={webLightTheme}>
+    <FluentProvider theme={isMobileApp ? mobileTheme : webLightTheme}>
       <GoogleOAuthProvider clientId={import.meta.env.VITE_GOOGLE_CLIENT_ID || 'your-google-client-id'}>
         <AuthProvider>
           <OfflineProvider>

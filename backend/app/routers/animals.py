@@ -12,6 +12,7 @@ from app.models.animal import AnimalType, SheepGender
 from app.models.animal_breed import AnimalBreedComponent
 from app.services.auth import get_current_active_user, require_admin, require_user
 from app.models.user import User
+from app.routers.breeds import upsert_breed
 
 
 def _with_breeds(animal) -> AnimalWithDetails:
@@ -126,8 +127,13 @@ def update_animal_breeds(
 
     db.query(AnimalBreedComponent).filter(AnimalBreedComponent.animal_id == animal_id).delete()
     new_components = [
-        AnimalBreedComponent(animal_id=animal_id, breed_name=b.breed_name, percentage=b.percentage)
+        AnimalBreedComponent(
+            animal_id=animal_id,
+            breed_name=upsert_breed(b.breed_name, db),
+            percentage=b.percentage,
+        )
         for b in breeds
+        if b.breed_name.strip()
     ]
     db.add_all(new_components)
     db.commit()

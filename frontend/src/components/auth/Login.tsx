@@ -18,6 +18,7 @@ import {
 } from '@fluentui/react-icons';
 import { useAuth } from '../../contexts/AuthContext';
 import type { User } from '../../contexts/AuthContext';
+import { isMobileApp } from '../../mobile/platform';
 
 const useStyles = makeStyles({
   container: {
@@ -253,7 +254,7 @@ export const Login: React.FC = () => {
             />
             <button
               type="button"
-              className={styles.passwordToggle}
+              className={`${styles.passwordToggle} password-toggle`}
               onClick={() => setShowPassword(!showPassword)}
               title={showPassword ? 'Hide password' : 'Show password'}
             >
@@ -302,19 +303,22 @@ export const Login: React.FC = () => {
           </Text>
         </div>
 
-        <div className={styles.downloadSection}>
-          <Text size={200} style={{ marginBottom: tokens.spacingVerticalS, display: 'block', color: tokens.colorNeutralForeground2 }}>
-            Download the Android app
-          </Text>
-          <Button
-            as="a"
-            href={`${serverUrl}/download/apk`}
-            icon={<ArrowDownload24Regular />}
-            appearance="subtle"
-          >
-            Download APK
-          </Button>
-        </div>
+        {/* No point offering the APK from inside the app */}
+        {!isMobileApp && (
+          <div className={styles.downloadSection}>
+            <Text size={200} style={{ marginBottom: tokens.spacingVerticalS, display: 'block', color: tokens.colorNeutralForeground2 }}>
+              Download the Android app
+            </Text>
+            <Button
+              as="a"
+              href={`${serverUrl}/download/apk`}
+              icon={<ArrowDownload24Regular />}
+              appearance="subtle"
+            >
+              Download APK
+            </Button>
+          </div>
+        )}
       </Card>
     </div>
   );

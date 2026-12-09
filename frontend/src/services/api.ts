@@ -1,5 +1,5 @@
 import axios, { AxiosError } from 'axios';
-import type { Animal, Event, Location, AnimalLocation, AnimalCreateRequest, EventCreateRequest, LocationCreateRequest, Expense, ExpenseCreateRequest, Vendor, VendorCreateRequest, Receipt, OCRResult, Product, ProductCreateRequest, CareSchedule, CareScheduleCreateRequest, CareCompletion, CareCompletionCreateRequest, UpcomingTask, TaskSummary, BatchReceiptUpload, BatchReceiptStatus, Livestream, LivestreamCreateRequest, NecropsyReport, BreedComponent } from '../types';
+import type { Animal, Event, Location, AnimalLocation, AnimalCreateRequest, EventCreateRequest, LocationCreateRequest, Expense, ExpenseCreateRequest, Vendor, VendorCreateRequest, Receipt, OCRResult, Product, ProductCreateRequest, CareSchedule, CareScheduleCreateRequest, CareCompletion, CareCompletionCreateRequest, UpcomingTask, TaskSummary, BatchReceiptUpload, BatchReceiptStatus, Livestream, LivestreamCreateRequest, NecropsyReport, BreedComponent, Breed } from '../types';
 import { offlineQueue } from './offlineQueue';
 
 interface QueuedError extends Error {
@@ -308,6 +308,11 @@ export const livestreamsApi = {
   create: (livestream: LivestreamCreateRequest) => api.post<Livestream>('/api/livestreams', livestream),
   update: (id: number, livestream: Partial<LivestreamCreateRequest>) => api.put<Livestream>(`/api/livestreams/${id}`, livestream),
   delete: (id: number) => api.delete(`/api/livestreams/${id}`),
+};
+
+export const breedsApi = {
+  getAll: () => api.get<Breed[]>('/api/breeds'),
+  create: (name: string) => api.post<Breed>('/api/breeds', { name }),
 };
 
 export const necropsyReportsApi = {

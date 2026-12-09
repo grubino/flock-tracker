@@ -38,6 +38,11 @@ const useStyles = makeStyles({
     display: 'flex',
     gap: tokens.spacingHorizontalS,
     flexShrink: 0,
+    '@media (max-width: 768px)': {
+      flexShrink: 1,
+      flexWrap: 'wrap',
+      width: '100%',
+    },
   },
   section: {
     marginBottom: tokens.spacingVerticalL,
@@ -54,6 +59,11 @@ const useStyles = makeStyles({
     gap: tokens.spacingHorizontalS,
     marginBottom: tokens.spacingVerticalS,
     alignItems: 'start',
+    '@media (max-width: 768px)': {
+      gridTemplateColumns: '1fr',
+      gap: 0,
+      marginBottom: tokens.spacingVerticalM,
+    },
   },
   badgeGroup: {
     display: 'flex',

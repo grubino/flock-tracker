@@ -14,6 +14,7 @@ from .batch_receipt import BatchReceiptUpload, BatchReceiptItem, BatchStatus, Ba
 from .livestream import Livestream
 from .necropsy_report import NecropsyReport
 from .animal_breed import AnimalBreedComponent
+from .breed import Breed
 
 __all__ = [
     "Animal", "AnimalType", "SheepGender",
@@ -31,5 +32,6 @@ __all__ = [
     "BatchReceiptUpload", "BatchReceiptItem", "BatchStatus", "BatchItemStatus",
     "Livestream",
     "NecropsyReport",
-    "AnimalBreedComponent"
+    "AnimalBreedComponent",
+    "Breed",
 ]

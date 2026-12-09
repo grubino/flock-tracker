@@ -13,6 +13,7 @@ from .care_schedules import router as care_schedules_router
 from .livestreams import router as livestreams_router
 from .agent import router as agent_router
 from .necropsy_reports import router as necropsy_reports_router
+from .breeds import router as breeds_router
 
 __all__ = [
     "animals_router",
@@ -29,5 +30,6 @@ __all__ = [
     "care_schedules_router",
     "livestreams_router",
     "agent_router",
-    "necropsy_reports_router"
+    "necropsy_reports_router",
+    "breeds_router",
 ]

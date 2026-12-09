@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { makeStyles, tokens } from '@fluentui/react-components';
 import Header from './Header';
 import SideNavigation from './SideNavigation';
+import MobileLayout from '../../mobile/MobileLayout';
+import { isMobileApp } from '../../mobile/platform';
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -20,7 +22,7 @@ const useStyles = makeStyles({
   },
 });
 
-const Layout: React.FC<LayoutProps> = ({ children }) => {
+const WebLayout: React.FC<LayoutProps> = ({ children }) => {
   const styles = useStyles();
   const [isSideNavOpen, setIsSideNavOpen] = useState(false);
 
@@ -42,5 +44,8 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
     </div>
   );
 };
+
+const Layout: React.FC<LayoutProps> = props =>
+  isMobileApp ? <MobileLayout {...props} /> : <WebLayout {...props} />;
 
 export default Layout;

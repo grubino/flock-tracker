@@ -8,12 +8,13 @@ import {
   Input,
   Label,
   Dropdown,
+  Combobox,
   Option,
   makeStyles,
   tokens
 } from '@fluentui/react-components';
 import { Add20Regular, Dismiss20Regular } from '@fluentui/react-icons';
-import { animalsApi, locationsApi } from '../../services/api';
+import { animalsApi, locationsApi, breedsApi } from '../../services/api';
 import { AnimalType, SheepGender, ChickenGender } from '../../types';
 import type { AnimalCreateRequest, Animal, BreedComponent, EffectiveBreedComponent } from '../../types';
 import { PhotoGallery } from '../PhotoGallery';
@@ -153,6 +154,11 @@ const AnimalForm: React.FC<AnimalFormProps> = ({ animal, isEdit = false }) => {
   const { data: locations } = useQuery({
     queryKey: ['locations'],
     queryFn: () => locationsApi.getAll().then(res => res.data),
+  });
+
+  const { data: knownBreeds = [] } = useQuery({
+    queryKey: ['breeds'],
+    queryFn: () => breedsApi.getAll().then(res => res.data),
   });
 
   // Only save non-locked breeds: user-entered + inherited where user explicitly set a percentage
@@ -458,11 +464,21 @@ const AnimalForm: React.FC<AnimalFormProps> = ({ animal, isEdit = false }) => {
                       {breed.breed_name}
                     </Text>
                   ) : (
-                    <Input
+                    <Combobox
+                      freeform
                       value={breed.breed_name}
-                      onChange={(_, d) => updateBreedName(i, d.value)}
+                      onChange={(e) => updateBreedName(i, e.target.value)}
+                      onOptionSelect={(_, d) => updateBreedName(i, d.optionText ?? d.optionValue ?? '')}
                       placeholder="e.g. Merino"
-                    />
+                      style={{ width: '100%' }}
+                    >
+                      {knownBreeds
+                        .filter(b => !breed.breed_name || b.name.toLowerCase().includes(breed.breed_name.toLowerCase()))
+                        .map(b => (
+                          <Option key={b.id} value={b.name}>{b.name}</Option>
+                        ))
+                      }
+                    </Combobox>
                   )}
                 </div>
                 <div className={styles.field}>

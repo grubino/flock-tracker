@@ -130,6 +130,12 @@ export interface Photograph {
   height?: number;
 }
 
+export interface Breed {
+  id: number;
+  name: string;
+  created_at: string;
+}
+
 export interface BreedComponent {
   id?: number;
   breed_name: string;
