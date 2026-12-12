@@ -148,6 +148,14 @@ html.mobile-app a {
   font-weight: 600;
 }
 
+.m-banner--ok {
+  background: #c9ecd3;
+}
+
+.m-banner--problem {
+  background: #ffc9ce;
+}
+
 .m-banner__btn {
   min-height: 56px;
   padding: 0 16px;
@@ -661,6 +669,41 @@ html.mobile-app a {
 .m-sheet__panel h2,
 .m-sheet__panel p {
   margin: 0;
+}
+
+.m-sheet__panel--tall {
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.m-queue {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.m-queue__item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  border: 2px solid #8c8c8c;
+  border-radius: 12px;
+}
+
+.m-queue__error {
+  color: #a4000f;
+  font-weight: 600;
+}
+
+.m-queue__actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 6px;
 }
 
 .m-done {

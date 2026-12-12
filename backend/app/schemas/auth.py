@@ -11,8 +11,17 @@ class UserBase(BaseModel):
     role: UserRole = UserRole.customer
 
 
-class UserCreate(UserBase):
+class UserCreate(BaseModel):
+    """Public self-registration payload.
+
+    Deliberately has no ``role`` field: anyone can call /auth/register, so the role is
+    never taken from the request (a ``role`` sent by a client is ignored). New accounts
+    are always customers; an admin promotes them via PATCH /admin/users/{id}/role.
+    """
+    email: EmailStr
+    name: str
     password: str
+    picture: Optional[str] = None
 
 
 class UserLogin(BaseModel):

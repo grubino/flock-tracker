@@ -12,7 +12,7 @@ from app.services.auth import (
     get_current_active_user,
     ACCESS_TOKEN_EXPIRE_MINUTES
 )
-from app.models.user import User
+from app.models.user import User, UserRole
 
 logger = logging.getLogger(__name__)
 
@@ -25,7 +25,7 @@ router = APIRouter(
 
 @router.post("/register", response_model=AuthResponse)
 async def register(user_data: UserCreate, db: Session = Depends(get_db)):
-    """Register a new user"""
+    """Register a new user. Self-registered accounts are always customers."""
     try:
         # Create user
         user = create_user(
@@ -33,7 +33,7 @@ async def register(user_data: UserCreate, db: Session = Depends(get_db)):
             email=user_data.email,
             name=user_data.name,
             password=user_data.password,
-            role=user_data.role
+            role=UserRole.customer
         )
 
         # Create access token

@@ -58,6 +58,11 @@ const { mockOfflineQueue, mockAxios, mockApi, mockAnimalsApi, mockEventsApi, moc
       addRequest: vi.fn(),
       processQueue: vi.fn(),
       getQueueSize: vi.fn(() => 0),
+      getCounts: vi.fn(() => Promise.resolve({ pending: 0, needsAttention: 0 })),
+      getPending: vi.fn(() => Promise.resolve([])),
+      getNeedsAttention: vi.fn(() => Promise.resolve([])),
+      retry: vi.fn(),
+      removeRequest: vi.fn(),
     },
     mockAxios: {
       ...mockAxiosInstance,

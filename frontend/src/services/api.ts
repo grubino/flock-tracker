@@ -1,6 +1,7 @@
 import axios, { AxiosError } from 'axios';
 import type { Animal, Event, Location, AnimalLocation, AnimalCreateRequest, EventCreateRequest, LocationCreateRequest, Expense, ExpenseCreateRequest, Vendor, VendorCreateRequest, Receipt, OCRResult, Product, ProductCreateRequest, CareSchedule, CareScheduleCreateRequest, CareCompletion, CareCompletionCreateRequest, UpcomingTask, TaskSummary, BatchReceiptUpload, BatchReceiptStatus, Livestream, LivestreamCreateRequest, NecropsyReport, BreedComponent, Breed } from '../types';
 import { offlineQueue } from './offlineQueue';
+import { getSignedInEmail } from './session';
 
 interface QueuedError extends Error {
   isQueued: boolean;
@@ -74,19 +75,18 @@ api.interceptors.response.use(
       if (!skipQueue) {
         console.log('[API] Network error detected, queuing request:', error.config.method, error.config.url);
 
-        // Build full URL
-        const fullUrl = error.config.baseURL
-          ? `${error.config.baseURL}${error.config.url}`
-          : error.config.url || '';
+        // Keep the URL relative to the server so it still works if the server address changes
+        // before it is sent. The login token is deliberately not stored: the sync service attaches
+        // the current one, because the one used now may have expired by then.
+        const headers = { ...error.config.headers } as Record<string, string>;
+        delete headers.Authorization;
 
         await offlineQueue.addRequest({
-          url: fullUrl,
+          url: error.config.url || '',
           method: error.config.method || 'GET',
           data: error.config.data ? JSON.parse(error.config.data) : undefined,
-          headers: {
-            ...error.config.headers,
-            Authorization: error.config.headers?.Authorization as string,
-          } as Record<string, string>,
+          headers,
+          queuedBy: getSignedInEmail() ?? undefined,
         });
 
         // Create a custom error to indicate the request was queued
