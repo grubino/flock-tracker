@@ -18,6 +18,8 @@ certificate, so the phone needs no self-signed certificate and works away from t
 ### You need
 
 - JDK 21. Newer JDKs such as 27 do not work with this project's Gradle version.
+  If your default Java is newer, point Gradle at 21 for the build:
+  `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 ./gradlew assembleDebug` (Ubuntu package `openjdk-21-jdk`).
 - Android Studio, or the Android command-line tools, with SDK platform 35.
 - The Node version and `npm install` you use for the web app.
 
