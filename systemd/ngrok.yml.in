@@ -21,6 +21,8 @@ endpoints:
       on_http_request:
         # Turned away at ngrok, before reaching this machine. This keeps out passers-by and
         # bots. It does not replace the login: the key can be read out of the app.
+        # There is no rate limit here: ngrok's rate-limit action needs a paid plan. The server
+        # limits login attempts itself.
         - name: only the staff app, only the API
           expressions:
             - "!((req.url.path == '/api' || req.url.path.startsWith('/api/')) && req.user_agent.contains('FlockTrackerAndroid/@APP_KEY@'))"
@@ -28,13 +30,3 @@ endpoints:
             - type: deny
               config:
                 status_code: 404
-        - name: rate limit per address
-          actions:
-            - type: rate-limit
-              config:
-                name: per-address
-                algorithm: sliding_window
-                capacity: 600
-                rate: 60s
-                bucket_key:
-                  - conn.client_ip
