@@ -51,4 +51,5 @@ MemoryMax=256M
 TasksMax=128
 
 [Install]
-WantedBy=multi-user.target
+# Once enabled, it comes up whenever the server does: at boot, and again after a redeploy
+WantedBy=flock-tracker.service

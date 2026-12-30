@@ -30,8 +30,11 @@ owner=()
 running=
 if [[ "$DEST" == /opt/flock-tracker ]] && systemctl is-active --quiet "$SERVICE"; then
     running=yes
+    units=("$SERVICE")
+    # Stopping the server stops the tunnel too, so bring both back
+    ! systemctl is-active --quiet "$SERVICE-ngrok" || units+=("$SERVICE-ngrok")
     systemctl stop "$SERVICE"
-    trap 'systemctl start "$SERVICE"' EXIT   # also after a failure
+    trap 'systemctl start "${units[@]}"' EXIT   # also after a failure
 fi
 
 install -d -m 755 "$DEST" "$DEST/backend"

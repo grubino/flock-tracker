@@ -28,9 +28,10 @@ table inet flock_tracker {
 		oifname "lo" udp dport 53 accept comment "name lookups"
 		oifname "lo" tcp dport 53 accept comment "name lookups"
 		oifname "lo" counter reject
-		# ngrok's servers are on the internet: nothing on this network or in containers
+		# ngrok's servers are on the internet: nothing on this network or in containers.
+		# Port 80 is for the certificate revocation list the agent fetches before connecting.
 		ip daddr { 0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16, 224.0.0.0/3 } counter reject
-		meta nfproto ipv4 tcp dport 443 accept
+		meta nfproto ipv4 tcp dport { 80, 443 } accept
 		# A reset fails at once. The default refusal takes a second per IPv6 address.
 		meta l4proto tcp counter reject with tcp reset
 		counter reject

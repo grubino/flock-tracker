@@ -83,6 +83,9 @@ nft -c -f "$ETC/firewall.nft" || fail "$ETC/firewall.nft has an error"
 # --- Services and code
 install -m 644 "$REPO/systemd/flock-tracker.service" "$REPO/systemd/flock-tracker-firewall.service" \
     /etc/systemd/system/
+# The tunnel's unit is first installed by setup-tunnel.sh; keep it up to date after that
+[[ ! -f /etc/systemd/system/flock-tracker-ngrok.service ]] ||
+    install -m 644 "$REPO/systemd/flock-tracker-ngrok.service" /etc/systemd/system/
 systemctl daemon-reload
 systemctl enable --now flock-tracker-firewall
 systemctl reload flock-tracker-firewall   # if it was already on, load the file as it is now

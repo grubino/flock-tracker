@@ -54,6 +54,7 @@ blocked flocktracker "$lan" 8080
 blocked flocktracker 1.1.1.1 443
 check "the tunnel account reaches the tunnel port" connect flocktunnel 127.0.0.1 8443
 check "the tunnel account reaches ngrok" connect flocktunnel connect.ngrok-agent.com 443
+check "the tunnel account reaches ngrok's revocation list" connect flocktunnel crl.ngrok-agent.com 80
 for port in 443 5432 6379 4000 8000 8080 18789; do
     blocked flocktunnel 127.0.0.1 "$port"
 done
