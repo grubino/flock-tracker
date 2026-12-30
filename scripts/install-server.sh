@@ -94,6 +94,8 @@ systemctl reload flock-tracker-firewall   # if it was already on, load the file 
 # --- Switch over
 if systemctl is-enabled --quiet flock-tracker; then
     echo "Already switched over."
+    # The old services must not start at boot in the new one's place
+    systemctl disable flock-tracker-backend flock-tracker-celery 2> /dev/null || true
 else
     read -rp "Stop the old server and start the sandboxed one now? [y/N] " answer
     if [[ "$answer" != [yY] ]]; then

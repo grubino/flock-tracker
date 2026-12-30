@@ -3,6 +3,7 @@
 [Unit]
 Description=Flock Tracker (sandboxed)
 After=network-online.target postgresql.service redis-flock-tracker.service flock-tracker-firewall.service
+After=flock-tracker-backend.service flock-tracker-celery.service
 Wants=network-online.target redis-flock-tracker.service
 # Without its network limits it does not start
 Requires=flock-tracker-firewall.service

@@ -23,6 +23,13 @@ if [ "$EUID" -ne 0 ]; then
     exit 1
 fi
 
+# These are the old services. They conflict with the sandboxed server and would start in its place.
+if systemctl is-enabled --quiet flock-tracker 2> /dev/null; then
+    echo "The sandboxed server (flock-tracker) is installed, so this would undo it." >&2
+    echo "To update it: sudo scripts/deploy.sh. To go back to the old setup: sudo scripts/rollback.sh" >&2
+    exit 1
+fi
+
 # Copy service files to systemd directory
 for service in "${SERVICE_FILES[@]}"; do
     echo "Installing $service..."

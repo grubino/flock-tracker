@@ -70,7 +70,8 @@ login() {
 }
 codes=""
 for _ in 1 2 3 4 5 6 7; do codes+="$(login) "; done
-if [[ "$codes" == 401* && "$codes" == *429* ]]; then echo "  ok    $codes"; else echo "  FAIL  $codes (wanted 401s, then 429)"; failed=1; fi
+# All 429 is right too, when this was already run in the last 15 minutes
+if [[ "$codes" =~ ^((401|429)\ )+$ && "$codes" == *429* ]]; then echo "  ok    $codes"; else echo "  FAIL  $codes (wanted 401s, then 429)"; failed=1; fi
 
 echo
 if (( failed )); then echo "SOMETHING FAILED. Turn it off: sudo systemctl disable --now flock-tracker-ngrok"; exit 1; fi
