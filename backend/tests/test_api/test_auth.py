@@ -11,7 +11,7 @@ def _bearer(user: User) -> dict:
 def _register(client, **extra):
     return client.post(
         "/api/auth/register",
-        json={"email": "new@example.com", "name": "New Person", "password": "pw-12345", **extra},
+        json={"email": "new@example.com", "name": "New Person", "password": "pw-1234567890", **extra},
     )
 
 
@@ -45,7 +45,7 @@ def test_token_from_register_does_not_carry_elevated_role(client):
 
 
 def test_admin_can_still_promote_a_user(client, db):
-    admin = create_user(db, "boss@example.com", "Boss", "pw-12345", role=UserRole.admin)
+    admin = create_user(db, "boss@example.com", "Boss", "pw-1234567890", role=UserRole.admin)
     new_id = _register(client).json()["user"]["id"]
 
     response = client.patch(

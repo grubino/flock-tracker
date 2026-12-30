@@ -7,6 +7,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { daysFromToday } from './helpers';
 import { useUpcomingTasks } from './useUpcomingTasks';
 import { BigButton, ConfirmSheet, LinkButton } from './ui';
+import { AGENT_ENABLED, RECEIPT_UPLOADS_ENABLED } from '../lib/features';
 
 /** The everyday jobs, stacked at the bottom of the screen where a thumb can reach them. */
 export function HomeScreen() {
@@ -42,12 +43,12 @@ const FARM: Item[] = [
   { to: '/care-schedules/calendar', label: 'Care calendar' },
   { to: '/locations', label: 'Locations' },
   { to: '/livestreams', label: 'Livestreams' },
-  { to: '/agent', label: 'Ask AI agent' },
+  ...(AGENT_ENABLED ? [{ to: '/agent', label: 'Ask AI agent' }] : []),
 ];
 
 const BUSINESS: Item[] = [
   { to: '/expenses', label: 'Expenses' },
-  { to: '/receipts/batch-upload', label: 'Upload many receipts' },
+  ...(RECEIPT_UPLOADS_ENABLED ? [{ to: '/receipts/batch-upload', label: 'Upload many receipts' }] : []),
   { to: '/vendors', label: 'Vendors' },
   { to: '/products', label: 'Products' },
   { to: '/animals/import', label: 'Import animals (CSV)' },

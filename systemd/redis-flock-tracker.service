@@ -1,0 +1,27 @@
+[Unit]
+Description=Redis for Flock Tracker (Docker)
+After=network-online.target docker.service
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=simple
+User=greg
+Group=greg
+Restart=on-failure
+RestartSec=5s
+TimeoutStartSec=90
+TimeoutStopSec=30
+
+ExecStartPre=-/usr/bin/docker rm -f redis-flock-tracker
+ExecStart=/usr/bin/docker run \
+  --name redis-flock-tracker \
+  --rm \
+  -p 127.0.0.1:6379:6379 \
+  redis:7-alpine \
+  redis-server --appendonly yes
+
+ExecStop=/usr/bin/docker stop -t 10 redis-flock-tracker
+
+[Install]
+WantedBy=multi-user.target

@@ -31,8 +31,7 @@ from app.schemas.receipt import (
 )
 from app.schemas.expense import ExpenseResponse
 from app.routers.auth import get_current_active_user
-from app.services.ocr_service_router import OCRServiceRouter
-from app.services.llm_expense_extractor import LLMExpenseExtractor
+from app.services.uploads import InvalidUpload, check_image, check_pdf
 from app.config import settings
 
 logger = logging.getLogger(__name__)
@@ -61,6 +60,14 @@ else:
 
 router = APIRouter(prefix="/receipts", tags=["receipts"])
 
+
+def require_receipt_uploads() -> None:
+    if not settings.receipt_uploads_enabled:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Receipt uploading is turned off",
+        )
+
 # Configure upload directory
 # Use /data/uploads for Render Disk or uploads/receipts for local dev
 UPLOAD_DIR = Path(os.getenv("UPLOAD_DIR", "uploads/receipts"))
@@ -71,6 +78,17 @@ ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".pdf"}
 ALLOWED_MIME_TYPES = {"image/jpeg", "image/png", "application/pdf"}
 
 
+def check_receipt_contents(file: UploadFile) -> None:
+    """The name and MIME type are the sender's claim; check the bytes."""
+    try:
+        if file.content_type == "application/pdf":
+            check_pdf(file.file)
+        else:
+            check_image(file.file, formats=("JPEG", "MPO", "PNG"))
+    except InvalidUpload as error:
+        raise HTTPException(status_code=400, detail=f"{file.filename}: {error}")
+
+
 @router.post("/upload", response_model=ReceiptResponse)
 async def upload_receipt(
     file: UploadFile = File(...),
@@ -78,6 +96,8 @@ async def upload_receipt(
     current_user: User = Depends(get_current_active_user),
 ):
     """Upload a receipt image or PDF for OCR processing"""
+
+    require_receipt_uploads()
 
     # Validate file type
     file_ext = os.path.splitext(file.filename)[1].lower()
@@ -93,6 +113,8 @@ async def upload_receipt(
             detail=f"MIME type not allowed. Allowed types: {', '.join(ALLOWED_MIME_TYPES)}",
         )
 
+    check_receipt_contents(file)
+
     # Read file data into memory
     try:
         file_data = await file.read()
@@ -102,7 +124,7 @@ async def upload_receipt(
         logger.error(f"Error reading file {file.filename}: {str(e)}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error reading file: {str(e)}",
+            detail="Error reading file",
         )
 
     # Create receipt record with file data in database
@@ -141,6 +163,9 @@ async def batch_upload_receipts(
         Batch upload metadata with batch_id for tracking progress
     """
 
+    require_receipt_uploads()
+    from app.services.ocr_service_router import OCRServiceRouter  # loads the OCR libraries
+
     # Validate OCR engine
     if not OCRServiceRouter.validate_engine(ocr_engine):
         raise HTTPException(
@@ -170,6 +195,9 @@ async def batch_upload_receipts(
                 detail=f"MIME type not allowed for '{file.filename}'. Allowed types: {', '.join(ALLOWED_MIME_TYPES)}",
             )
 
+    for file in files:
+        check_receipt_contents(file)
+
     # Generate unique batch ID
     batch_id = str(uuid.uuid4())
 
@@ -198,7 +226,7 @@ async def batch_upload_receipts(
                 logger.error(f"Error reading batch file {file.filename}: {str(e)}")
                 raise HTTPException(
                     status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                    detail=f"Error reading file '{file.filename}': {str(e)}",
+                    detail=f"Error reading file '{file.filename}'",
                 )
 
             # Create receipt record
@@ -248,7 +276,7 @@ async def batch_upload_receipts(
         logger.error(f"Error creating batch upload: {str(e)}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error creating batch upload: {str(e)}",
+            detail="Error creating batch upload",
         )
 
 
@@ -275,10 +303,11 @@ async def celery_status(current_user: User = Depends(get_current_active_user)):
                 "workers_online": 0,
                 "message": "No workers are currently running",
             }
-    except Exception as e:
+    except Exception:
+        logger.exception("Cannot reach the Celery broker")
         return {
             "available": True,
-            "error": str(e),
+            "error": "Cannot reach the task queue",
             "message": "Celery client initialized but cannot connect to broker/workers",
         }
 
@@ -308,6 +337,9 @@ async def process_receipt(
         if receipt.extracted_data:
             result.update(receipt.extracted_data)
         return {"status": "completed", "task_id": None, "result": result}
+
+    require_receipt_uploads()
+    from app.services.ocr_service_router import OCRServiceRouter  # loads the OCR libraries
 
     # Validate OCR engine
     if not OCRServiceRouter.validate_engine(ocr_engine):
@@ -339,9 +371,8 @@ async def process_receipt(
                 )
 
             # Create temp file
-            file_ext = (
-                receipt.filename.split(".")[-1] if "." in receipt.filename else "jpg"
-            )
+            # From the stored type, not the uploaded name, which the sender chose
+            file_ext = {"application/pdf": "pdf", "image/png": "png"}.get(receipt.file_type, "jpg")
             temp_file = tempfile.NamedTemporaryFile(delete=False, suffix=f".{file_ext}")
             temp_file.write(receipt.file_data)
             temp_file.close()
@@ -378,10 +409,13 @@ async def process_receipt(
                 "ocr_engine": ocr_engine,
             }
 
-    except Exception as e:
+    except HTTPException:
+        raise
+    except Exception:
+        logger.exception(f"Error processing receipt {receipt_id}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error processing receipt: {str(e)}",
+            detail="Error processing receipt",
         )
 
 
@@ -419,22 +453,16 @@ async def get_task_status(
         elif task.state == "SUCCESS":
             return {"status": "completed", "task_id": task_id, "result": task.result}
         elif task.state == "FAILURE":
-            # Handle failure with better error extraction
-            error_msg = "Unknown error"
-            if task.info:
-                if isinstance(task.info, dict):
-                    error_msg = task.info.get("error", str(task.info))
-                else:
-                    error_msg = str(task.info)
-
-            return {"status": "failed", "task_id": task_id, "error": error_msg}
+            logger.warning(f"Task {task_id} failed: {task.info}")
+            return {"status": "failed", "task_id": task_id, "error": "Processing failed"}
         else:
             return {"status": task.state.lower(), "task_id": task_id}
-    except Exception as e:
+    except Exception:
         # Catch serialization errors and other issues
+        logger.exception(f"Error retrieving status of task {task_id}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error retrieving task status: {str(e)}",
+            detail="Error retrieving task status",
         )
 
 
@@ -518,6 +546,9 @@ async def extract_expense_data(
     Args:
         receipt_id: ID of the receipt to extract from
     """
+    require_receipt_uploads()
+    from app.services.llm_expense_extractor import LLMExpenseExtractor
+
     receipt = db.query(Receipt).filter(Receipt.id == receipt_id).first()
     if not receipt:
         raise HTTPException(status_code=404, detail="Receipt not found")

@@ -488,7 +488,6 @@ export interface Livestream {
   location_id?: number;
   is_active: boolean;
   username?: string;
-  password?: string;
   created_at: string;
   updated_at: string;
   location?: Location;

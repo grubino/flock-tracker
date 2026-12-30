@@ -4,7 +4,6 @@ import {
   Card,
   Text,
   Button,
-  Image,
   Dialog,
   DialogSurface,
   DialogBody,
@@ -26,7 +25,7 @@ import {
 import { useGetAnimalPhotographsApiPhotographsAnimalAnimalIdGet, useSetPrimaryPhotographApiPhotographsPhotographIdSetPrimaryPost, useDeletePhotographApiPhotographsPhotographIdDelete } from '../generated/api';
 import type { Photograph } from '../generated/models';
 import { PhotoUpload } from './PhotoUpload';
-import { getServerUrl } from '../services/api';
+import { AuthImage } from './AuthImage';
 
 
 const useStyles = makeStyles({
@@ -205,8 +204,8 @@ export const PhotoGallery: React.FC<PhotoGalleryProps> = ({ animalId, canUpload 
                 </div>
               )}
 
-              <Image
-                src={`${getServerUrl()}/api/photographs/${photo.id}/file`}
+              <AuthImage
+                photoId={photo.id}
                 alt={photo.caption || 'Animal photograph'}
                 className={styles.photoImage}
                 onClick={() => openFullscreen(photo)}
@@ -301,8 +300,9 @@ export const PhotoGallery: React.FC<PhotoGalleryProps> = ({ animalId, canUpload 
                   {selectedPhoto.caption || 'Animal Photograph'}
                 </DialogTitle>
                 <DialogContent>
-                  <Image
-                    src={`${getServerUrl()}/api/photographs/${selectedPhoto.id}/file`}
+                  <AuthImage
+                    full
+                    photoId={selectedPhoto.id}
                     alt={selectedPhoto.caption || 'Animal photograph'}
                     className={styles.fullscreenImage}
                   />

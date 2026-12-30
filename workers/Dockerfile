@@ -10,10 +10,10 @@ RUN apt-get update && apt-get install -y \
 WORKDIR /app
 
 # Copy requirements from backend
-COPY backend/requirements.txt .
+COPY backend/requirements.txt backend/requirements-ocr.txt ./
 
 # Install Python dependencies
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir -r requirements-ocr.txt
 
 # Copy workers code
 COPY workers/ /app/workers/

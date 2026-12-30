@@ -1,6 +1,7 @@
 import os
 import uuid
 import shutil
+import logging
 from typing import List, Optional
 from pathlib import Path
 
@@ -11,6 +12,9 @@ from sqlalchemy.orm import Session
 from app.database.database import get_db
 from app.models.necropsy_report import NecropsyReport
 from app.models.event import Event
+from app.services.uploads import InvalidUpload, check_pdf
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/necropsy-reports", tags=["necropsy-reports"])
 
@@ -44,6 +48,11 @@ async def upload_necropsy_report(
         raise HTTPException(status_code=404, detail="Event not found")
 
     validate_pdf(file)
+
+    try:
+        check_pdf(file.file)
+    except InvalidUpload as error:
+        raise HTTPException(status_code=400, detail=str(error))
 
     file.file.seek(0, 2)
     file_size = file.file.tell()
@@ -80,10 +89,11 @@ async def upload_necropsy_report(
             "created_at": report.created_at,
         }
 
-    except Exception as e:
+    except Exception:
+        logger.exception("Failed to upload necropsy report")
         if file_path.exists():
             file_path.unlink()
-        raise HTTPException(status_code=500, detail=f"Failed to upload report: {str(e)}")
+        raise HTTPException(status_code=500, detail="Failed to upload report")
 
 
 @router.get("/event/{event_id}")

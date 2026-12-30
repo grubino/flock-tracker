@@ -1,0 +1,32 @@
+# The tunnel. Installed as /etc/flock-tracker/ngrok.yml by scripts/setup-tunnel.sh.
+version: "3"
+
+agent:
+  authtoken: "@AUTHTOKEN@"
+  # The local traffic inspector would keep copies of requests, login tokens included
+  web_addr: false
+  update_check: false
+  log: stdout
+  log_format: logfmt
+  log_level: info
+
+endpoints:
+  - name: flock-tracker
+    url: https://@DOMAIN@
+    upstream:
+      # The server's certificate is self-signed; ngrok does not check it unless asked to,
+      # and this hop never leaves the machine
+      url: https://127.0.0.1:@TUNNEL_PORT@
+    traffic_policy:
+      on_http_request:
+        # Turned away at ngrok, before reaching this machine. This keeps out passers-by and
+        # bots. It does not replace the login: the key can be read out of the app.
+        # There is no rate limit here: ngrok's rate-limit action needs a paid plan. The server
+        # limits login attempts itself.
+        - name: only the staff app, only the API
+          expressions:
+            - "!((req.url.path == '/api' || req.url.path.startsWith('/api/')) && req.user_agent.contains('FlockTrackerAndroid/@APP_KEY@'))"
+          actions:
+            - type: deny
+              config:
+                status_code: 404

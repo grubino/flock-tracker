@@ -129,11 +129,13 @@ const AnimalDetail: React.FC = () => {
   const { data: events, isLoading: eventsLoading } = useQuery({
     queryKey: ['events', animalId],
     queryFn: () => eventsApi.getByAnimal(animalId).then(res => res.data),
+    enabled: canWrite, // farm records are staff only
   });
 
   const { data: careSchedules, isLoading: careSchedulesLoading } = useQuery({
     queryKey: ['careSchedules', animalId],
     queryFn: () => careSchedulesApi.getAll({ animal_id: animalId }).then(res => res.data),
+    enabled: canWrite, // farm records are staff only
   });
 
   const deleteEventMutation = useMutation({
@@ -334,174 +336,179 @@ const AnimalDetail: React.FC = () => {
         </Card>
       )}
 
-      {/* Events Section */}
-      <Card className={styles.card} style={{ marginTop: tokens.spacingVerticalXL }}>
-        <div className={styles.header}>
-          <Text as="h2" size={600} weight="semibold">Events</Text>
-          {canWrite && (
-            <RouterLink to={`/events/new?animal_id=${animal.id}`} style={{ textDecoration: 'none' }}>
-              <Button appearance="primary" className={styles.headerButton}>
-                Add Event
-              </Button>
-            </RouterLink>
-          )}
-        </div>
-
-        {eventsLoading ? (
-          <div className={styles.loadingContainer}>
-            <Spinner label="Loading events..." />
+      {/* Farm records, which the server gives to staff only */}
+      {canWrite && (
+        <>
+        {/* Events Section */}
+        <Card className={styles.card} style={{ marginTop: tokens.spacingVerticalXL }}>
+          <div className={styles.header}>
+            <Text as="h2" size={600} weight="semibold">Events</Text>
+            {canWrite && (
+              <RouterLink to={`/events/new?animal_id=${animal.id}`} style={{ textDecoration: 'none' }}>
+                <Button appearance="primary" className={styles.headerButton}>
+                  Add Event
+                </Button>
+              </RouterLink>
+            )}
           </div>
-        ) : events && events.length > 0 ? (
-          <div>
-            {events.map(event => (
-              <Card key={event.id} className={styles.eventCard}>
-                <div className={styles.eventHeader}>
-                  <div>
-                    <Text size={500} weight="medium" style={{ textTransform: 'capitalize' }}>
-                      {event.event_type.replace('_', ' ')}
-                    </Text>
-                    <Text size={300} style={{ display: 'block', color: tokens.colorNeutralForeground2 }}>
-                      {formatDateWithoutTimezone(event.event_date)}
-                    </Text>
-                    {event.description && (
-                      <Text size={300} style={{ display: 'block', marginTop: tokens.spacingVerticalXS }}>
-                        {event.description}
+
+          {eventsLoading ? (
+            <div className={styles.loadingContainer}>
+              <Spinner label="Loading events..." />
+            </div>
+          ) : events && events.length > 0 ? (
+            <div>
+              {events.map(event => (
+                <Card key={event.id} className={styles.eventCard}>
+                  <div className={styles.eventHeader}>
+                    <div>
+                      <Text size={500} weight="medium" style={{ textTransform: 'capitalize' }}>
+                        {event.event_type.replace('_', ' ')}
                       </Text>
-                    )}
-                    {event.notes && (
-                      <Text size={200} style={{
-                        display: 'block',
-                        marginTop: tokens.spacingVerticalXS,
-                        color: tokens.colorNeutralForeground2
-                      }}>
-                        {event.notes}
+                      <Text size={300} style={{ display: 'block', color: tokens.colorNeutralForeground2 }}>
+                        {formatDateWithoutTimezone(event.event_date)}
                       </Text>
+                      {event.description && (
+                        <Text size={300} style={{ display: 'block', marginTop: tokens.spacingVerticalXS }}>
+                          {event.description}
+                        </Text>
+                      )}
+                      {event.notes && (
+                        <Text size={200} style={{
+                          display: 'block',
+                          marginTop: tokens.spacingVerticalXS,
+                          color: tokens.colorNeutralForeground2
+                        }}>
+                          {event.notes}
+                        </Text>
+                      )}
+                    </div>
+                    {canWrite && (
+                      <div style={{ display: 'flex', gap: tokens.spacingHorizontalS }}>
+                        <RouterLink to={`/events/${event.id}/edit`} style={{ textDecoration: 'none', flex: 1 }}>
+                          <Button appearance="subtle" size="small" style={{ width: '100%' }}>
+                            Edit
+                          </Button>
+                        </RouterLink>
+                        <Button
+                          appearance="subtle"
+                          size="small"
+                          icon={<Delete24Regular />}
+                          onClick={() => handleDeleteClick(event.id)}
+                          style={{ flex: 1 }}
+                        >
+                          Delete
+                        </Button>
+                      </div>
                     )}
                   </div>
-                  {canWrite && (
-                    <div style={{ display: 'flex', gap: tokens.spacingHorizontalS }}>
-                      <RouterLink to={`/events/${event.id}/edit`} style={{ textDecoration: 'none', flex: 1 }}>
+                </Card>
+              ))}
+            </div>
+          ) : (
+            <div className={styles.emptyState}>
+              <Text style={{ marginBottom: tokens.spacingVerticalM, display: 'block' }}>
+                No events recorded for this animal
+              </Text>
+              {canWrite && (
+                <RouterLink to={`/events/new?animal_id=${animal.id}`} style={{ textDecoration: 'none' }}>
+                  <Button appearance="primary">
+                    Add the first event
+                  </Button>
+                </RouterLink>
+              )}
+            </div>
+          )}
+        </Card>
+
+        {/* Care Schedules Section */}
+        <Card className={styles.card} style={{ marginTop: tokens.spacingVerticalXL }}>
+          <div className={styles.header}>
+            <Text as="h2" size={600} weight="semibold">Care Schedules</Text>
+            {canWrite && (
+              <RouterLink to={`/care-schedules/new?animal_id=${animal.id}`} style={{ textDecoration: 'none' }}>
+                <Button appearance="primary" className={styles.headerButton}>
+                  Add Care Schedule
+                </Button>
+              </RouterLink>
+            )}
+          </div>
+
+          {careSchedulesLoading ? (
+            <div className={styles.loadingContainer}>
+              <Spinner label="Loading care schedules..." />
+            </div>
+          ) : careSchedules && careSchedules.length > 0 ? (
+            <div>
+              {careSchedules.map(schedule => (
+                <Card key={schedule.id} className={styles.eventCard}>
+                  <div className={styles.eventHeader}>
+                    <div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalS, marginBottom: tokens.spacingVerticalXS }}>
+                        <Text size={500} weight="medium">
+                          {schedule.title}
+                        </Text>
+                        <Badge
+                          appearance="filled"
+                          color={
+                            schedule.status === ScheduleStatus.ACTIVE ? 'success' :
+                            schedule.status === ScheduleStatus.PAUSED ? 'warning' :
+                            schedule.status === ScheduleStatus.COMPLETED ? 'brand' :
+                            'subtle'
+                          }
+                        >
+                          {schedule.status}
+                        </Badge>
+                      </div>
+                      <Text size={300} style={{ display: 'block', color: tokens.colorNeutralForeground2 }}>
+                        Type: {schedule.care_type.replace(/_/g, ' ')} • {schedule.recurrence_type}
+                      </Text>
+                      <Text size={300} style={{ display: 'block', color: tokens.colorNeutralForeground2 }}>
+                        Next Due: {formatDateWithoutTimezone(schedule.next_due_date)}
+                      </Text>
+                      {schedule.description && (
+                        <Text size={300} style={{ display: 'block', marginTop: tokens.spacingVerticalXS }}>
+                          {schedule.description}
+                        </Text>
+                      )}
+                      {schedule.notes && (
+                        <Text size={200} style={{
+                          display: 'block',
+                          marginTop: tokens.spacingVerticalXS,
+                          color: tokens.colorNeutralForeground2
+                        }}>
+                          {schedule.notes}
+                        </Text>
+                      )}
+                    </div>
+                    {canWrite && (
+                      <RouterLink to={`/care-schedules/${schedule.id}/edit`} style={{ textDecoration: 'none', flex: 1 }}>
                         <Button appearance="subtle" size="small" style={{ width: '100%' }}>
                           Edit
                         </Button>
                       </RouterLink>
-                      <Button
-                        appearance="subtle"
-                        size="small"
-                        icon={<Delete24Regular />}
-                        onClick={() => handleDeleteClick(event.id)}
-                        style={{ flex: 1 }}
-                      >
-                        Delete
-                      </Button>
-                    </div>
-                  )}
-                </div>
-              </Card>
-            ))}
-          </div>
-        ) : (
-          <div className={styles.emptyState}>
-            <Text style={{ marginBottom: tokens.spacingVerticalM, display: 'block' }}>
-              No events recorded for this animal
-            </Text>
-            {canWrite && (
-              <RouterLink to={`/events/new?animal_id=${animal.id}`} style={{ textDecoration: 'none' }}>
-                <Button appearance="primary">
-                  Add the first event
-                </Button>
-              </RouterLink>
-            )}
-          </div>
-        )}
-      </Card>
-
-      {/* Care Schedules Section */}
-      <Card className={styles.card} style={{ marginTop: tokens.spacingVerticalXL }}>
-        <div className={styles.header}>
-          <Text as="h2" size={600} weight="semibold">Care Schedules</Text>
-          {canWrite && (
-            <RouterLink to={`/care-schedules/new?animal_id=${animal.id}`} style={{ textDecoration: 'none' }}>
-              <Button appearance="primary" className={styles.headerButton}>
-                Add Care Schedule
-              </Button>
-            </RouterLink>
-          )}
-        </div>
-
-        {careSchedulesLoading ? (
-          <div className={styles.loadingContainer}>
-            <Spinner label="Loading care schedules..." />
-          </div>
-        ) : careSchedules && careSchedules.length > 0 ? (
-          <div>
-            {careSchedules.map(schedule => (
-              <Card key={schedule.id} className={styles.eventCard}>
-                <div className={styles.eventHeader}>
-                  <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalS, marginBottom: tokens.spacingVerticalXS }}>
-                      <Text size={500} weight="medium">
-                        {schedule.title}
-                      </Text>
-                      <Badge
-                        appearance="filled"
-                        color={
-                          schedule.status === ScheduleStatus.ACTIVE ? 'success' :
-                          schedule.status === ScheduleStatus.PAUSED ? 'warning' :
-                          schedule.status === ScheduleStatus.COMPLETED ? 'brand' :
-                          'subtle'
-                        }
-                      >
-                        {schedule.status}
-                      </Badge>
-                    </div>
-                    <Text size={300} style={{ display: 'block', color: tokens.colorNeutralForeground2 }}>
-                      Type: {schedule.care_type.replace(/_/g, ' ')} • {schedule.recurrence_type}
-                    </Text>
-                    <Text size={300} style={{ display: 'block', color: tokens.colorNeutralForeground2 }}>
-                      Next Due: {formatDateWithoutTimezone(schedule.next_due_date)}
-                    </Text>
-                    {schedule.description && (
-                      <Text size={300} style={{ display: 'block', marginTop: tokens.spacingVerticalXS }}>
-                        {schedule.description}
-                      </Text>
-                    )}
-                    {schedule.notes && (
-                      <Text size={200} style={{
-                        display: 'block',
-                        marginTop: tokens.spacingVerticalXS,
-                        color: tokens.colorNeutralForeground2
-                      }}>
-                        {schedule.notes}
-                      </Text>
                     )}
                   </div>
-                  {canWrite && (
-                    <RouterLink to={`/care-schedules/${schedule.id}/edit`} style={{ textDecoration: 'none', flex: 1 }}>
-                      <Button appearance="subtle" size="small" style={{ width: '100%' }}>
-                        Edit
-                      </Button>
-                    </RouterLink>
-                  )}
-                </div>
-              </Card>
-            ))}
-          </div>
-        ) : (
-          <div className={styles.emptyState}>
-            <Text style={{ marginBottom: tokens.spacingVerticalM, display: 'block' }}>
-              No care schedules for this animal
-            </Text>
-            {canWrite && (
-              <RouterLink to={`/care-schedules/new?animal_id=${animal.id}`} style={{ textDecoration: 'none' }}>
-                <Button appearance="primary">
-                  Add the first care schedule
-                </Button>
-              </RouterLink>
-            )}
-          </div>
-        )}
-      </Card>
+                </Card>
+              ))}
+            </div>
+          ) : (
+            <div className={styles.emptyState}>
+              <Text style={{ marginBottom: tokens.spacingVerticalM, display: 'block' }}>
+                No care schedules for this animal
+              </Text>
+              {canWrite && (
+                <RouterLink to={`/care-schedules/new?animal_id=${animal.id}`} style={{ textDecoration: 'none' }}>
+                  <Button appearance="primary">
+                    Add the first care schedule
+                  </Button>
+                </RouterLink>
+              )}
+            </div>
+          )}
+        </Card>
+        </>
+      )}
 
       {/* Photo Gallery Section */}
       <Card className={styles.card} style={{ marginTop: tokens.spacingVerticalXL }}>

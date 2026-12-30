@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Add24Regular, ArrowMove24Regular, Camera24Regular, Edit24Regular, NoteAdd24Regular,
 } from '@fluentui/react-icons';
-import { animalsApi, careSchedulesApi, eventsApi, getServerUrl } from '../services/api';
+import { animalsApi, careSchedulesApi, eventsApi } from '../services/api';
 import {
   useDeletePhotographApiPhotographsPhotographIdDelete as useDeletePhoto,
   useSetPrimaryPhotographApiPhotographsPhotographIdSetPrimaryPost as useSetPrimaryPhoto,
@@ -19,6 +19,7 @@ import {
   animalKind, animalName, animalSubtitle, byAnimalName, friendlyDate, locationName, matchesAnimal, titleCase,
 } from './helpers';
 import { BigButton, ConfirmSheet, Field, LinkButton, Loading, Message } from './ui';
+import { AuthImage } from '../components/AuthImage';
 
 const FILTERS = [
   { value: '', label: 'All' },
@@ -101,8 +102,8 @@ function PhotoViewer({ photo, canEdit, animalId, onClose }: {
   return (
     <div className="m-fullscreen">
       <div className="m-body">
-        <img className="m-photo" style={{ maxHeight: 'none' }} alt={photo.caption ?? 'Animal photo'}
-          src={`${getServerUrl()}/api/photographs/${photo.id}/file`} />
+        <AuthImage className="m-photo" style={{ maxHeight: 'none' }} alt={photo.caption ?? 'Animal photo'}
+          photoId={photo.id} full />
         {photo.caption && <p className="m-hint">{photo.caption}</p>}
         {(setMain.isError || remove.isError) && <Message kind="error">That did not work. Check your signal.</Message>}
       </div>
@@ -182,7 +183,7 @@ export function AnimalScreen() {
         <div className="m-photostrip">
           {[mainPhoto, ...photos.filter(p => p !== mainPhoto)].map(p => (
             <button key={p.id} type="button" onClick={() => setOpenPhoto(p.id)}>
-              <img alt={p.caption ?? 'Open photo'} src={`${getServerUrl()}/api/photographs/${p.id}/file`} />
+              <AuthImage alt={p.caption ?? 'Open photo'} photoId={p.id} />
             </button>
           ))}
         </div>

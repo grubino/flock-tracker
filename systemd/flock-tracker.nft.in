@@ -1,0 +1,39 @@
+# What the Flock Tracker accounts may connect to. Installed as /etc/flock-tracker/firewall.nft
+# by scripts/install-server.sh; after editing: sudo systemctl reload flock-tracker-firewall
+
+# Replace the table if it is already there, without touching any other
+table inet flock_tracker
+delete table inet flock_tracker
+
+table inet flock_tracker {
+	chain output {
+		type filter hook output priority filter; policy accept;
+		meta skuid "flocktracker" jump server
+		meta skuid "flocktunnel" jump tunnel
+	}
+
+	chain server {
+		# Answers on connections that someone else opened: browsers, phones, the tunnel
+		ct state established,related accept
+		oifname "lo" tcp dport { 5432, 6379 } accept comment "PostgreSQL and Redis"
+		@CAMERA_RULE@
+		# A reset fails at once. The default refusal takes a second per IPv6 address.
+		meta l4proto tcp counter reject with tcp reset
+		counter reject
+	}
+
+	chain tunnel {
+		ct state established,related accept
+		oifname "lo" tcp dport @TUNNEL_PORT@ accept comment "the server's tunnel listener"
+		oifname "lo" udp dport 53 accept comment "name lookups"
+		oifname "lo" tcp dport 53 accept comment "name lookups"
+		oifname "lo" counter reject
+		# ngrok's servers are on the internet: nothing on this network or in containers.
+		# Port 80 is for the certificate revocation list the agent fetches before connecting.
+		ip daddr { 0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16, 224.0.0.0/3 } counter reject
+		meta nfproto ipv4 tcp dport { 80, 443 } accept
+		# A reset fails at once. The default refusal takes a second per IPv6 address.
+		meta l4proto tcp counter reject with tcp reset
+		counter reject
+	}
+}

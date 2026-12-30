@@ -1,4 +1,4 @@
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, Field
 from typing import Optional
 from app.models.user import UserRole
 
@@ -8,7 +8,7 @@ class UpdateUserRole(BaseModel):
 
 
 class ResetUserPassword(BaseModel):
-    new_password: str
+    new_password: str = Field(min_length=12, max_length=128)
 
 
 class AdminUserResponse(BaseModel):

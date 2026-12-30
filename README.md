@@ -46,13 +46,14 @@ A comprehensive web application for tracking farm animals (sheep, chickens, bees
 
 3. Install dependencies:
    ```bash
-   pip install -r requirements.txt
+   pip install -r requirements.txt       # the server
+   pip install -r requirements-dev.txt   # also tests, and the optional OCR and AI libraries
    ```
 
-4. Configure environment (optional):
+4. Configure environment:
    ```bash
    cp .env.example .env
-   # Edit .env with your settings
+   # Edit .env: DATABASE_URL, and a long random SECRET_KEY (the server will not start without one)
    ```
 
 5. Run the server:
@@ -61,9 +62,12 @@ A comprehensive web application for tracking farm animals (sheep, chickens, bees
    # Or: uvicorn app.main:app --reload
    ```
 
-6. Access API documentation:
+6. Access API documentation (only with `DEBUG=true`):
    - Swagger UI: http://localhost:8000/docs
    - ReDoc: http://localhost:8000/redoc
+
+To run it as a sandboxed system service, with or without a tunnel for phones away from the farm, see
+[systemd/README.md](systemd/README.md).
 
 ### Frontend Setup
 
@@ -92,11 +96,16 @@ A comprehensive web application for tracking farm animals (sheep, chickens, bees
    - Frontend: http://localhost:5173
    - Backend API: http://localhost:8000
 
+### Android App
+
+See [frontend/README.md](frontend/README.md#android-app).
+
 ## Environment Variables
 
 ### Backend (.env)
 ```env
 DATABASE_URL=sqlite:///./flock_tracker.db
+SECRET_KEY=a-long-random-string-of-32-characters-or-more
 HOST=0.0.0.0
 PORT=8000
 DEBUG=true

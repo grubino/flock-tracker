@@ -1,0 +1,24 @@
+# Receipt reading (OCR) and the natural-language query. Both are switched off by default and are
+# left out of the server install. The worker that runs them needs these.
+-r requirements.txt
+
+pytesseract==0.3.10
+pdf2image==1.16.3
+pandas==2.1.4
+rapidfuzz==3.6.1
+httpx>=0.27,<1
+openai>=1.0.0
+easyocr==1.7.1  # Updated for Pillow 10+ compatibility
+pymupdf>=1.23.0  # Install newer version with wheels
+transformers>=4.37.0,<5  # For GOT-OCR2_0, Chandra, and Donut models
+torch>=2.6.0  # PyTorch for GOT-OCR2_0, Chandra, and Donut (install with --index-url https://download.pytorch.org/whl/cu121)
+safetensors>=0.3.0  # For safe model loading
+tiktoken
+verovio
+accelerate
+paddleocr[all]
+paddlepaddle
+langchain>=0.3.0,<1
+langchain-community>=0.3.0,<1
+langchain-experimental>=0.3.0,<1
+sqlalchemy-utils>=0.42.0

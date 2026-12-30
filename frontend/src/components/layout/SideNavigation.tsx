@@ -25,6 +25,7 @@ import {
   ChatSparkle20Regular
 } from '@fluentui/react-icons';
 import { useAuth } from '../../contexts/AuthContext';
+import { AGENT_ENABLED, RECEIPT_UPLOADS_ENABLED } from '../../lib/features';
 
 interface SideNavigationProps {
   isOpen: boolean;
@@ -191,11 +192,11 @@ const SideNavigation: React.FC<SideNavigationProps> = ({ isOpen, onClose }) => {
       label: 'Expenses',
       icon: <Money20Regular />,
     },
-    {
+    ...(RECEIPT_UPLOADS_ENABLED ? [{
       path: '/receipts/batch-upload',
       label: 'Batch Receipt Upload',
       icon: <DocumentBulletList20Regular />,
-    },
+    }] : []),
     {
       path: '/vendors',
       label: 'Vendors',
@@ -211,11 +212,11 @@ const SideNavigation: React.FC<SideNavigationProps> = ({ isOpen, onClose }) => {
       label: 'Livestreams',
       icon: <Video20Regular />,
     },
-    {
+    ...(AGENT_ENABLED ? [{
       path: '/agent',
       label: 'Ask AI Agent',
       icon: <ChatSparkle20Regular />,
-    },
+    }] : []),
   ];
 
   const navItems = user?.role === 'customer' ? customerNavItems : standardNavItems;

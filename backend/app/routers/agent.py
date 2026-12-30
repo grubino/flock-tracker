@@ -10,8 +10,8 @@ from typing import Optional, List, Dict
 from celery import Celery
 from celery.result import AsyncResult
 from app.services.auth import get_current_active_user
+from app.config import settings
 from app.models.user import User
-from app.services.langchain_sql_agent import LangChainSQLAgent
 import logging
 import os
 
@@ -46,7 +46,6 @@ else:
 class AgentQueryRequest(BaseModel):
     """Request model for agent query"""
     question: str = Field(..., min_length=1, max_length=1000, description="Natural language question about the data")
-    llm_url: Optional[str] = Field(default="http://localhost:8080", description="LLama.cpp server URL")
 
 
 class AgentQueryResponse(BaseModel):
@@ -89,7 +88,7 @@ def query_database(
     # Start the Celery task (sends to Redis for worker to pick up)
     task = celery_app.send_task(
         "query_database_with_agent",
-        args=[request.question, request.llm_url]
+        args=[request.question]
     )
 
     return AgentQueryResponse(
@@ -139,7 +138,6 @@ def get_query_status(
 @router.get("/query-stream", tags=["Agent"])
 async def query_database_stream(
     question: str,
-    llm_url: str = "http://localhost:8080",
     current_user: User = Depends(get_current_active_user)
 ):
     """
@@ -163,7 +161,8 @@ async def query_database_stream(
         - type: 'complete' - Final completion signal with success status
         - type: 'error' - Error message if query fails
     """
-    agent = LangChainSQLAgent(llm_url=llm_url)
+    from app.services.langchain_sql_agent import LangChainSQLAgent  # an optional install
+    agent = LangChainSQLAgent(llm_url=settings.agent_llm_url)
 
     return StreamingResponse(
         agent.query_stream(question),

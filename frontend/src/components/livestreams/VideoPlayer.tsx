@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { makeStyles, tokens, Spinner, Text } from '@fluentui/react-components';
+import { getAuthToken } from '../../services/session';
 
 interface VideoPlayerProps {
   livestreamId: number;
@@ -74,6 +75,8 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({ livestreamId }) => {
     wsRef.current = ws;
 
     ws.onopen = () => {
+      // A websocket cannot send headers, so the server takes the token as the first message.
+      ws.send(JSON.stringify({ token: getAuthToken() }));
       console.log('[VideoPlayer] WebSocket connected successfully');
       setStatus('connected');
       setError(null);

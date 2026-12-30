@@ -20,10 +20,11 @@ import {
   type SelectTabEvent
 } from '@fluentui/react-components';
 import { Dismiss24Regular } from '@fluentui/react-icons';
-import { animalsApi, locationsApi, eventsApi, getServerUrl } from '../../services/api';
+import { animalsApi, locationsApi, eventsApi } from '../../services/api';
 import { AnimalType, SheepGender, ChickenGender, EventType } from '../../types';
 import type { Animal } from '../../types';
 import { formatDateWithoutTimezone, parseDateWithoutTimezone } from '../../utils/dateUtils';
+import { AuthImage } from '../AuthImage';
 
 const useStyles = makeStyles({
   container: {
@@ -418,8 +419,8 @@ const AnimalList: React.FC = () => {
             return (
             <Card key={animal.id} className={styles.card}>
               {primaryPhoto && (
-                <img
-                  src={`${getServerUrl()}/api/photographs/${primaryPhoto.id}/file`}
+                <AuthImage
+                  photoId={primaryPhoto.id}
                   alt={animal.name || animal.tag_number}
                   className={styles.cardImage}
                 />

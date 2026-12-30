@@ -8,6 +8,8 @@ import subprocess
 from typing import Optional
 import cv2
 
+from app.services.stream_url import hide_credentials
+
 logger = logging.getLogger(__name__)
 
 
@@ -41,7 +43,7 @@ class StreamService:
                 protocol, rest = stream_url.split('://', 1)
                 stream_url = f"{protocol}://{username}:{password}@{rest}"
 
-        logger.info(f"Starting stream from: {stream_url}")
+        logger.info(f"Starting stream from: {hide_credentials(stream_url)}")
 
         # Use FFmpeg to read stream and convert to JPEG frames
         ffmpeg_cmd = [
