@@ -1,4 +1,4 @@
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, Field
 from typing import Optional
 from datetime import datetime
 from app.models.user import UserRole
@@ -20,7 +20,7 @@ class UserCreate(BaseModel):
     """
     email: EmailStr
     name: str
-    password: str
+    password: str = Field(min_length=12, max_length=128)
     picture: Optional[str] = None
 
 

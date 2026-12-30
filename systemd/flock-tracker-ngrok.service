@@ -1,23 +1,54 @@
+# The ngrok tunnel, under an account that can reach only ngrok and the server's tunnel port.
+# Installed (not enabled) by scripts/setup-tunnel.sh.
+#   Start once:   sudo systemctl start flock-tracker-ngrok
+#   Start at boot: sudo systemctl enable flock-tracker-ngrok
+#   OFF SWITCH:   sudo systemctl disable --now flock-tracker-ngrok
 [Unit]
-Description=ngrok tunnel to the Flock Tracker backend
-After=network-online.target flock-tracker-backend.service
+Description=Flock Tracker tunnel (ngrok)
+After=network-online.target flock-tracker.service flock-tracker-firewall.service
 Wants=network-online.target
+Requires=flock-tracker-firewall.service
+# No server, no tunnel
+BindsTo=flock-tracker.service
 
 [Service]
 Type=simple
-# The authtoken is read from this user's ~/.config/ngrok/ngrok.yml
-User=greg
-Group=greg
+User=flocktunnel
+Group=flocktunnel
+StateDirectory=flock-tracker-tunnel
+StateDirectoryMode=0700
+Environment=HOME=/var/lib/flock-tracker-tunnel
+ExecStart=/usr/bin/env ngrok start --all --config /etc/flock-tracker/ngrok.yml
 Restart=on-failure
 RestartSec=10s
-
-# The backend's certificate is self-signed. ngrok does not verify it unless asked to,
-# and this hop never leaves the machine.
-ExecStart=/usr/bin/env ngrok http https://localhost:443 --log=stdout
-
-StandardOutput=journal
-StandardError=journal
 SyslogIdentifier=flock-tracker-ngrok
+
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+InaccessiblePaths=-/run/docker.sock -/run/containerd -/run/postgresql
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+LockPersonality=yes
+RemoveIPC=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+SystemCallErrorNumber=EPERM
+MemoryMax=256M
+TasksMax=128
 
 [Install]
 WantedBy=multi-user.target

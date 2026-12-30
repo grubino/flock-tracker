@@ -43,7 +43,8 @@ api.interceptors.response.use(
   (response) => response,
   async (error: AxiosError) => {
     // Handle authentication errors
-    if (error.response?.status === 401 || error.response?.status === 403) {
+    // Only 401 means the login is no good. 403 is "not allowed", which signing in again will not fix.
+    if (error.response?.status === 401) {
       // Don't queue auth failures
       localStorage.removeItem('auth_token');
       localStorage.removeItem('user_data');

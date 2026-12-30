@@ -28,6 +28,7 @@ import { ExpenseCategory } from '../../types';
 import type { ExpenseCreateRequest, Expense, VendorCreateRequest, Receipt, OCRResult, ExpenseLineItemCreate } from '../../types';
 import ReceiptUpload from '../receipts/ReceiptUpload';
 import ReceiptImageViewer from '../receipts/ReceiptImageViewer';
+import { RECEIPT_UPLOADS_ENABLED } from '../../lib/features';
 
 interface ExpenseFormInnerProps {
   expense?: Expense;
@@ -130,7 +131,7 @@ const ExpenseFormInner: React.FC<ExpenseFormInnerProps> = ({ expense, isEdit = f
   const [expenseDate, setExpenseDate] = useState(
     expense?.expense_date ? expense.expense_date.split('T')[0] : new Date().toISOString().split('T')[0]
   );
-  const [showReceiptUpload, setShowReceiptUpload] = useState(!isEdit);
+  const [showReceiptUpload, setShowReceiptUpload] = useState(!isEdit && RECEIPT_UPLOADS_ENABLED);
   const [lineItems, setLineItems] = useState<ExpenseLineItemCreate[]>(
     expense?.line_items || []
   );
@@ -329,7 +330,7 @@ const ExpenseFormInner: React.FC<ExpenseFormInnerProps> = ({ expense, isEdit = f
             <Text size={600} weight="semibold">
               {isEdit ? 'Edit Expense' : 'Add New Expense'}
             </Text>
-            {!isEdit && (
+            {!isEdit && RECEIPT_UPLOADS_ENABLED && (
               <Button
                 onClick={() => setShowReceiptUpload(true)}
                 style={{ marginTop: tokens.spacingVerticalS }}

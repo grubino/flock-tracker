@@ -1,0 +1,15 @@
+# Limits what the Flock Tracker accounts may connect to. It loads its own nftables table and
+# leaves every other rule (Docker's included) alone. After editing the rules:
+#   sudo systemctl reload flock-tracker-firewall
+[Unit]
+Description=Flock Tracker outbound network limits
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/flock-tracker/firewall.nft
+ExecReload=/usr/sbin/nft -f /etc/flock-tracker/firewall.nft
+ExecStop=/usr/sbin/nft delete table inet flock_tracker
+
+[Install]
+WantedBy=multi-user.target

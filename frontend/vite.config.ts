@@ -17,7 +17,11 @@ export default defineConfig(({ command, mode }) => {
 
   if (android && command === 'build') {
     // The server address is compiled into the app, so a LAN name from .env must not slip in.
-    const url = loadEnv(mode, __dirname).VITE_API_URL ?? ''
+    const env = loadEnv(mode, __dirname, '')
+    if (!/^[A-Za-z0-9_-]{32,}$/.test(env.APP_KEY ?? '')) {
+      throw new Error('Android builds need APP_KEY in frontend/.env.android.local (see .env.android.example).')
+    }
+    const url = env.VITE_API_URL ?? ''
     if (!/^https:\/\/[^/]+\.[^/]+$/.test(url)) {
       throw new Error(
         `Android builds need a public https VITE_API_URL with no trailing slash, got "${url}". ` +

@@ -7,7 +7,7 @@ Celery workers for async task processing, primarily for OCR receipt processing.
 ### 1. Install Dependencies
 
 ```bash
-pip install -r backend/requirements.txt
+pip install -r backend/requirements-ocr.txt
 ```
 
 The backend also depends on a `llama.cpp` server which can be started like so:
@@ -67,7 +67,7 @@ Create a **Background Worker** service on Render with:
 
 **Build Command:**
 ```bash
-pip install -r backend/requirements.txt
+pip install -r backend/requirements-ocr.txt
 apt-get update && apt-get install -y tesseract-ocr poppler-utils
 ```
 

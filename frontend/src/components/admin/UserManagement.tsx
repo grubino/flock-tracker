@@ -313,7 +313,7 @@ const UserManagement: React.FC = () => {
                     type="password"
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="Enter new password"
+                    placeholder="At least 12 characters"
                   />
                 </div>
                 {resetPasswordMutation.isError && (
@@ -334,7 +334,7 @@ const UserManagement: React.FC = () => {
               <Button
                 appearance="primary"
                 onClick={handleResetPassword}
-                disabled={resetPasswordMutation.isPending || !newPassword}
+                disabled={resetPasswordMutation.isPending || newPassword.length < 12}
               >
                 {resetPasswordMutation.isPending ? 'Resetting...' : 'Reset Password'}
               </Button>

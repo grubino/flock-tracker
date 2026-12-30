@@ -81,7 +81,7 @@ const LivestreamForm: React.FC<{ isEdit?: boolean }> = ({ isEdit = false }) => {
       setStreamUrl(livestream.stream_url);
       setStreamType(livestream.stream_type);
       setUsername(livestream.username || '');
-      setPassword(livestream.password || '');
+      setPassword(''); // the server never sends it back
       setIsActive(livestream.is_active);
       setLocationId(livestream.location_id || null);
     }
@@ -215,7 +215,7 @@ const LivestreamForm: React.FC<{ isEdit?: boolean }> = ({ isEdit = false }) => {
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="Stream authentication password"
+                placeholder={livestream ? 'Leave blank to keep the current password' : 'Stream authentication password'}
               />
             </Field>
 

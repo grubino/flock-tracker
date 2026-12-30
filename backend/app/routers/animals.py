@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 from typing import List, Optional, Dict, Any
 from datetime import datetime
 import csv
+import logging
 import io
 from app.database.database import get_db
 from app.schemas import Animal, AnimalCreate, AnimalUpdate, AnimalWithDetails, AnimalWithLocation
@@ -19,6 +20,8 @@ def _with_breeds(animal) -> AnimalWithDetails:
     data = AnimalWithDetails.model_validate(animal)
     data.effective_breed_components = compute_effective_breeds(animal)
     return data
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/animals", tags=["animals"])
 
@@ -220,8 +223,9 @@ async def import_animals_csv(
         csv_text = contents.decode('utf-8')
         csv_reader = csv.DictReader(io.StringIO(csv_text))
         rows = list(csv_reader)  # Read all rows into memory
-    except Exception as e:
-        raise HTTPException(status_code=400, detail=f"Error reading CSV file: {str(e)}")
+    except Exception:
+        logger.exception("Could not read CSV file")
+        raise HTTPException(status_code=400, detail="Error reading CSV file")
 
     # Import animals
     service = AnimalService(db)
@@ -375,7 +379,8 @@ async def import_animals_csv(
                 success_count += 1
 
             except Exception as e:
-                errors.append(f"Row {row_num}: {str(e)}")
+                logger.warning(f"CSV row {row_num} failed: {e}")
+                errors.append(f"Row {row_num}: could not be imported")
                 error_count += 1
 
         # Update pending rows for next pass

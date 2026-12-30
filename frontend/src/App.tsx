@@ -52,6 +52,7 @@ import { AnimalsScreen, AnimalScreen } from './mobile/AnimalScreens';
 import { AddPhoto, MoveAnimal } from './mobile/AnimalActions';
 import { TasksScreen, TaskWizard } from './mobile/Tasks';
 import { HomeScreen, MoreScreen } from './mobile/HomeScreens';
+import { AGENT_ENABLED, RECEIPT_UPLOADS_ENABLED } from './lib/features';
 
 const queryClient = createQueryClient();
 
@@ -205,7 +206,7 @@ const AppContent: React.FC = () => {
                       </RoleGuard>
                     </ProtectedRoute>
                   } />
-                  <Route path="/receipts/batch-upload" element={
+                  {RECEIPT_UPLOADS_ENABLED && <Route path="/receipts/batch-upload" element={
                     <ProtectedRoute>
                       <RoleGuard minRole="user">
                         <Layout>
@@ -213,7 +214,7 @@ const AppContent: React.FC = () => {
                         </Layout>
                       </RoleGuard>
                     </ProtectedRoute>
-                  } />
+                  } />}
                   <Route path="/vendors" element={
                     <ProtectedRoute>
                       <RoleGuard minRole="user">
@@ -392,7 +393,7 @@ const AppContent: React.FC = () => {
                       </Layout>
                     </ProtectedRoute>
                   } />
-                  <Route path="/agent" element={
+                  {AGENT_ENABLED && <Route path="/agent" element={
                     <ProtectedRoute>
                       <RoleGuard minRole="user">
                         <Layout>
@@ -400,7 +401,7 @@ const AppContent: React.FC = () => {
                         </Layout>
                       </RoleGuard>
                     </ProtectedRoute>
-                  } />
+                  } />}
                   <Route path="/admin/users" element={
                     <ProtectedRoute>
                       <RoleGuard requiredRole="admin">

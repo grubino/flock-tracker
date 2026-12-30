@@ -1,13 +1,13 @@
 import { useState } from 'react';
-import { getServerUrl } from '../services/api';
 import type { Animal } from '../types';
 import { animalName, animalSubtitle, byAnimalName, matchesAnimal } from './helpers';
 import { BigButton, Choice, Choices, Field } from './ui';
+import { AuthImage } from '../components/AuthImage';
 
 export function AnimalThumb({ animal }: { animal: Animal }) {
   const photo = animal.photographs?.find(p => p.is_primary) ?? animal.photographs?.[0];
   if (!photo) return null;
-  return <img className="m-thumb" alt="" src={`${getServerUrl()}/api/photographs/${photo.id}/file`} />;
+  return <AuthImage className="m-thumb" alt="" photoId={photo.id} />;
 }
 
 /** Searchable list of animals with big rows. */

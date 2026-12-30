@@ -1,4 +1,4 @@
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -15,8 +15,16 @@ from app.config import settings
 SERVER_START_TIME = datetime.now().isoformat()
 from app.database.database import create_tables, SessionLocal
 from app.routers import animals_router, events_router, expenses_router, locations_router, photographs_router, auth_router, admin_router, vendors_router, receipts_router, products_router, orders_router, care_schedules_router, livestreams_router, agent_router, necropsy_reports_router, breeds_router
+from app.routers.livestreams import ws_router as livestreams_ws_router
 from app.models import *  # Import all models to ensure they're registered with SQLAlchemy
-from app.services.auth import create_admin_user
+from app.services.auth import (
+    create_admin_user,
+    get_current_active_user,
+    read_any_write_staff,
+    require_user,
+)
+from app.limits import BodyLimitMiddleware
+from app.tunnel import TunnelGuardMiddleware
 
 # Parse command line arguments for log level
 parser = argparse.ArgumentParser(description='Flock Tracker API Server')
@@ -91,34 +99,24 @@ app = FastAPI(
     """,
     version=settings.version,
     debug=settings.debug,
-    lifespan=lifespan
+    lifespan=lifespan,
+    # The API description is a map of every route, so it is only served while developing.
+    docs_url="/docs" if settings.debug else None,
+    redoc_url="/redoc" if settings.debug else None,
+    openapi_url="/openapi.json" if settings.debug else None,
 )
 
-# Add CORS middleware
+# The last one added runs first. CORS is outermost so that the app can read a refusal; without
+# its headers a 404 or 413 would look like a lost connection and be queued for retry.
+app.add_middleware(BodyLimitMiddleware)
+app.add_middleware(TunnelGuardMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.get_cors_origins_list(),
-    allow_credentials=True,
-    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-    allow_headers=["*"],
+    allow_credentials=False,  # logins travel in the Authorization header, not in cookies
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "X-Offline-Sync"],
 )
-
-
-# Request logging middleware
-@app.middleware("http")
-async def log_requests(request: Request, call_next):
-    """Log all incoming requests for debugging"""
-    logger.debug(f"Incoming request: {request.method} {request.url.path}")
-    logger.debug(f"Headers: {dict(request.headers)}")
-    logger.debug(f"Client: {request.client.host if request.client else 'unknown'}:{request.client.port if request.client else 'unknown'}")
-
-    try:
-        response = await call_next(request)
-        logger.debug(f"Response status: {response.status_code}")
-        return response
-    except Exception as e:
-        logger.error(f"Request processing error: {e}", exc_info=True)
-        raise
 
 
 # Exception handlers
@@ -131,23 +129,30 @@ async def global_exception_handler(request: Request, exc: Exception):
     )
 
 
-# Include routers
+# Include routers. Access is set here so that a new route is closed by default: every router
+# needs at least a login. auth and admin declare their own rules.
+signed_in = [Depends(get_current_active_user)]
+staff = [Depends(require_user)]
+read_any = [Depends(read_any_write_staff)]  # customers may look, staff may change
+
 app.include_router(auth_router, prefix="/api")
 app.include_router(admin_router, prefix="/api")
-app.include_router(animals_router, prefix="/api")
-app.include_router(events_router, prefix="/api")
-app.include_router(expenses_router, prefix="/api")
-app.include_router(vendors_router, prefix="/api")
-app.include_router(receipts_router, prefix="/api")
-app.include_router(locations_router, prefix="/api")
-app.include_router(care_schedules_router, prefix="/api")
-app.include_router(agent_router, prefix="/api/agent")
-app.include_router(livestreams_router)
-app.include_router(products_router)
-app.include_router(orders_router)
-app.include_router(photographs_router)
-app.include_router(necropsy_reports_router)
-app.include_router(breeds_router, prefix="/api")
+app.include_router(animals_router, prefix="/api", dependencies=read_any)
+app.include_router(breeds_router, prefix="/api", dependencies=read_any)
+app.include_router(photographs_router, dependencies=read_any)
+app.include_router(products_router, dependencies=read_any)
+app.include_router(orders_router, dependencies=signed_in)  # customers place and see their own
+app.include_router(events_router, prefix="/api", dependencies=staff)
+app.include_router(expenses_router, prefix="/api", dependencies=staff)
+app.include_router(vendors_router, prefix="/api", dependencies=staff)
+app.include_router(receipts_router, prefix="/api", dependencies=staff)
+app.include_router(locations_router, prefix="/api", dependencies=staff)
+app.include_router(care_schedules_router, prefix="/api", dependencies=staff)
+app.include_router(necropsy_reports_router, dependencies=staff)
+app.include_router(livestreams_router, dependencies=staff)
+app.include_router(livestreams_ws_router)  # a websocket cannot send headers; it checks a token itself
+if settings.agent_enabled:
+    app.include_router(agent_router, prefix="/api/agent", dependencies=staff)
 
 # API and health endpoints (before static file mounting)
 @app.get("/api", tags=["API Info"])
@@ -157,11 +162,6 @@ async def api_info():
         "app_name": settings.app_name,
         "version": settings.version,
         "server_start_time": SERVER_START_TIME,
-        "endpoints": {
-            "animals": "/api/animals",
-            "events": "/api/events",
-            "locations": "/api/locations"
-        }
     }
 
 @app.get("/health", tags=["Health"])
@@ -192,7 +192,7 @@ async def download_apk():
 
 # Static file serving - mount after API routes but before catch-all
 static_dir = Path(__file__).parent.parent / "static"
-if static_dir.exists():
+if (static_dir / "assets").exists():
     app.mount("/assets", StaticFiles(directory=str(static_dir / "assets")), name="assets")
 
 # Frontend routes

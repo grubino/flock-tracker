@@ -1,8 +1,8 @@
 from datetime import datetime, timedelta
 from typing import Optional
-from fastapi import Depends, HTTPException, status
+import jwt
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from jose import JWTError, jwt
 from passlib.context import CryptContext
 from sqlalchemy.orm import Session
 import logging
@@ -11,6 +11,7 @@ from app.config import settings
 from app.database.database import get_db
 from app.models.user import User, UserRole
 from app.schemas.auth import TokenData
+from app.tunnel import is_tunnel
 
 logger = logging.getLogger(__name__)
 
@@ -18,12 +19,16 @@ logger = logging.getLogger(__name__)
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 # JWT settings
-SECRET_KEY = settings.secret_key if hasattr(settings, 'secret_key') else "your-secret-key-change-this-in-production"
+SECRET_KEY = settings.secret_key
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 30
 
-# Security scheme
-security = HTTPBearer()
+# Security scheme. auto_error=False so that a missing token answers 401, not 403: the app
+# signs the user out on 401 only.
+security = HTTPBearer(auto_error=False)
+
+# Checked when the account does not exist, so that login takes as long either way.
+_DUMMY_HASH = pwd_context.hash("no-such-account")
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
@@ -52,7 +57,9 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):
 def verify_token(token: str, credentials_exception):
     """Verify and decode a JWT token"""
     try:
-        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        payload = jwt.decode(
+            token, SECRET_KEY, algorithms=[ALGORITHM], options={"require": ["exp", "sub"]}
+        )
         email: str = payload.get("sub")
         role_str: str = payload.get("role")
         if email is None:
@@ -66,7 +73,7 @@ def verify_token(token: str, credentials_exception):
                 role = UserRole.customer  # Default fallback
 
         token_data = TokenData(email=email, role=role)
-    except JWTError:
+    except jwt.PyJWTError:
         raise credentials_exception
     return token_data
 
@@ -81,11 +88,9 @@ def authenticate_user(db: Session, email: str, password: str) -> Optional[User]:
     logger.debug(f"Authenticating user: {email}")
 
     user = get_user_by_email(db, email)
-    if not user:
-        logger.debug(f"User not found: {email}")
-        return None
-    if not user.hashed_password:  # OAuth user trying to login with password
-        logger.debug(f"User {email} has no password (OAuth user)")
+    if not user or not user.hashed_password:  # unknown, or an OAuth user without a password
+        verify_password(password, _DUMMY_HASH)
+        logger.debug(f"No password login for: {email}")
         return None
     if not verify_password(password, user.hashed_password):
         logger.debug(f"Invalid password for user: {email}")
@@ -154,7 +159,8 @@ def create_admin_user(db: Session, password: str) -> Optional[User]:
 
 
 async def get_current_user(
-    credentials: HTTPAuthorizationCredentials = Depends(security),
+    request: Request,
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(security),
     db: Session = Depends(get_db)
 ) -> User:
     """Get the current authenticated user"""
@@ -165,6 +171,9 @@ async def get_current_user(
         detail="Could not validate credentials",
         headers={"WWW-Authenticate": "Bearer"},
     )
+
+    if credentials is None:
+        raise credentials_exception
 
     try:
         token_data = verify_token(credentials.credentials, credentials_exception)
@@ -178,6 +187,10 @@ async def get_current_user(
         logger.warning(f"User not found for validated token: {token_data.email}")
         raise credentials_exception
 
+    # Customer accounts are for the farm network; the tunnel is for staff.
+    if user.role == UserRole.customer and is_tunnel(request.scope):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Staff access only")
+
     logger.debug(f"Current user retrieved: {user.email}")
     return user
 
@@ -185,7 +198,7 @@ async def get_current_user(
 async def get_current_active_user(current_user: User = Depends(get_current_user)) -> User:
     """Get the current active user"""
     if not current_user.is_active:
-        raise HTTPException(status_code=400, detail="Inactive user")
+        raise HTTPException(status_code=401, detail="Inactive user")
     return current_user
 
 
@@ -223,3 +236,15 @@ def require_min_role(min_role: UserRole):
 require_admin = require_role(UserRole.admin)
 require_user = require_min_role(UserRole.user)
 require_admin_or_user = require_min_role(UserRole.user)
+
+
+async def read_any_write_staff(
+    request: Request, current_user: User = Depends(get_current_active_user)
+) -> User:
+    """For data customers may look at: any signed-in account reads, only staff change."""
+    if request.method not in ("GET", "HEAD") and current_user.role not in (UserRole.user, UserRole.admin):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Access denied. Minimum required role: {UserRole.user.value}",
+        )
+    return current_user

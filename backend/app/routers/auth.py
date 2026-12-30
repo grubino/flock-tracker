@@ -1,5 +1,5 @@
 from datetime import timedelta
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 import logging
 
@@ -13,6 +13,8 @@ from app.services.auth import (
     ACCESS_TOKEN_EXPIRE_MINUTES
 )
 from app.models.user import User, UserRole
+from app.services.login_limiter import login_limiter
+from app.tunnel import client_ip, is_tunnel
 
 logger = logging.getLogger(__name__)
 
@@ -57,28 +59,41 @@ async def register(user_data: UserCreate, db: Session = Depends(get_db)):
         )
 
 
-@router.post("/login", response_model=AuthResponse)
-async def login(user_credentials: UserLogin, db: Session = Depends(get_db)):
-    """Login with email and password"""
-    logger.debug(f"Login attempt for email: {user_credentials.email}")
+def check_login(user_credentials: UserLogin, request: Request, db: Session) -> User:
+    """Return the account for these credentials, or raise."""
+    email, address, tunnel = user_credentials.email, client_ip(request), is_tunnel(request.scope)
 
-    user = authenticate_user(db, user_credentials.email, user_credentials.password)
-    if not user:
-        logger.warning(f"Failed login attempt for email: {user_credentials.email}")
+    if not login_limiter.allow(email, address, tunnel):
+        logger.warning(f"Too many login attempts for {email} from {address}")
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many attempts. Wait 15 minutes and try again.",
+        )
+
+    user = authenticate_user(db, email, user_credentials.password)
+    # One answer for every refusal, so it gives nothing away.
+    if not user or not user.is_active or (tunnel and user.role == UserRole.customer):
+        logger.warning(f"Failed login attempt for {email} from {address}")
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect email or password",
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    logger.debug(f"Successful login for user: {user.email} (role: {user.role.value})")
+    login_limiter.succeeded(email, address, tunnel)
+    return user
+
+
+# Plain functions, not async: bcrypt is deliberately slow and would stall the event loop.
+@router.post("/login", response_model=AuthResponse)
+def login(user_credentials: UserLogin, request: Request, db: Session = Depends(get_db)):
+    """Login with email and password"""
+    user = check_login(user_credentials, request, db)
 
     access_token_expires = timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
     access_token = create_access_token(
         data={"sub": user.email, "role": user.role.value}, expires_delta=access_token_expires
     )
-
-    logger.debug(f"Access token created for user: {user.email}")
 
     return AuthResponse(
         user=UserResponse.model_validate(user),
@@ -93,15 +108,9 @@ async def read_users_me(current_user: User = Depends(get_current_active_user)):
 
 
 @router.post("/token", response_model=Token)
-async def login_for_access_token(user_credentials: UserLogin, db: Session = Depends(get_db)):
+def login_for_access_token(user_credentials: UserLogin, request: Request, db: Session = Depends(get_db)):
     """Login endpoint that returns just the token (for OAuth2 compatibility)"""
-    user = authenticate_user(db, user_credentials.email, user_credentials.password)
-    if not user:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Incorrect email or password",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
+    user = check_login(user_credentials, request, db)
     access_token_expires = timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
     access_token = create_access_token(
         data={"sub": user.email, "role": user.role.value}, expires_delta=access_token_expires

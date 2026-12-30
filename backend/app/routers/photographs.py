@@ -1,9 +1,9 @@
 import os
 import uuid
 import shutil
+import logging
 from typing import List, Optional
 from pathlib import Path
-from PIL import Image
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form, status
 from fastapi.responses import FileResponse
@@ -18,24 +18,25 @@ from app.schemas.photograph import (
     PhotographUpdate,
     PhotographUploadResponse
 )
+from app.services.uploads import IMAGE_FORMATS, InvalidUpload, check_image, make_thumbnail
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/photographs", tags=["photographs"])
 
 # Configuration
 UPLOAD_DIR = Path("uploads/photos")
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+THUMBNAIL_DIR = Path("uploads/thumbs")
+# A photo never changes once stored, so let the phone keep it rather than fetch it again.
+CACHE_HEADERS = {"Cache-Control": "private, max-age=86400"}
 MAX_FILE_SIZE = 10 * 1024 * 1024  # 10MB
 ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".gif", ".webp"}
 ALLOWED_MIME_TYPES = {"image/jpeg", "image/png", "image/gif", "image/webp"}
 
 
-def get_image_dimensions(file_path: str) -> tuple[Optional[int], Optional[int]]:
-    """Get image dimensions using PIL"""
-    try:
-        with Image.open(file_path) as img:
-            return img.width, img.height
-    except Exception:
-        return None, None
+def thumbnail_path(photograph: Photograph) -> Path:
+    return THUMBNAIL_DIR / f"{Path(photograph.filename).stem}.jpg"
 
 
 def validate_image_file(file: UploadFile) -> None:
@@ -89,8 +90,14 @@ async def upload_photograph(
             detail=f"File too large. Maximum size: {MAX_FILE_SIZE // 1024 // 1024}MB"
         )
 
+    # The name says it is an image; check that the contents do too
+    try:
+        format_name, width, height = check_image(file.file)
+    except InvalidUpload as error:
+        raise HTTPException(status_code=400, detail=str(error))
+    mime_type, file_ext = IMAGE_FORMATS[format_name]
+
     # Generate unique filename
-    file_ext = Path(file.filename).suffix.lower()
     unique_filename = f"{uuid.uuid4()}{file_ext}"
     file_path = UPLOAD_DIR / unique_filename
 
@@ -98,9 +105,6 @@ async def upload_photograph(
         # Save file
         with open(file_path, "wb") as buffer:
             shutil.copyfileobj(file.file, buffer)
-
-        # Get image dimensions
-        width, height = get_image_dimensions(str(file_path))
 
         # If this is set as primary, unset any existing primary photos
         if is_primary:
@@ -116,7 +120,7 @@ async def upload_photograph(
             original_filename=file.filename,
             file_path=str(file_path),
             file_size=file_size,
-            mime_type=file.content_type,
+            mime_type=mime_type,
             width=width,
             height=height,
             caption=caption,
@@ -133,11 +137,12 @@ async def upload_photograph(
             message="Photograph uploaded successfully"
         )
 
-    except Exception as e:
+    except Exception:
         # Clean up file if database operation failed
+        logger.exception("Failed to upload photograph")
         if file_path.exists():
             file_path.unlink()
-        raise HTTPException(status_code=500, detail=f"Failed to upload photograph: {str(e)}")
+        raise HTTPException(status_code=500, detail="Failed to upload photograph")
 
 
 @router.get("/animal/{animal_id}", response_model=List[PhotographSchema])
@@ -178,8 +183,31 @@ def get_photograph_file(photograph_id: int, db: Session = Depends(get_db)):
     return FileResponse(
         path=file_path,
         media_type=photograph.mime_type,
-        filename=photograph.original_filename
+        filename=photograph.original_filename,
+        headers=CACHE_HEADERS,
     )
+
+
+@router.get("/{photograph_id}/thumbnail")
+def get_photograph_thumbnail(photograph_id: int, db: Session = Depends(get_db)):
+    """Serve a small copy for lists, made the first time it is asked for"""
+    photograph = db.query(Photograph).filter(Photograph.id == photograph_id).first()
+    if not photograph:
+        raise HTTPException(status_code=404, detail="Photograph not found")
+
+    file_path = Path(photograph.file_path)
+    if not file_path.exists():
+        raise HTTPException(status_code=404, detail="Image file not found")
+
+    small = thumbnail_path(photograph)
+    if not small.exists():
+        try:
+            make_thumbnail(file_path, small)
+        except Exception:
+            logger.exception(f"Could not make a thumbnail of photograph {photograph_id}")
+            return FileResponse(path=file_path, media_type=photograph.mime_type, headers=CACHE_HEADERS)
+
+    return FileResponse(path=small, media_type="image/jpeg", headers=CACHE_HEADERS)
 
 
 @router.put("/{photograph_id}", response_model=PhotographSchema)
@@ -220,6 +248,7 @@ def delete_photograph(photograph_id: int, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="Photograph not found")
 
     # Delete file from filesystem
+    thumbnail_path(photograph).unlink(missing_ok=True)
     file_path = Path(photograph.file_path)
     if file_path.exists():
         try:

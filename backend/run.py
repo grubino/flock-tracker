@@ -2,6 +2,7 @@
 """
 Simple script to run the Flock Tracker API server
 """
+import socket
 import uvicorn
 from pathlib import Path
 import logging
@@ -9,10 +10,17 @@ from app.config import settings
 
 logger = logging.getLogger(__name__)
 
+def listening_socket(host: str, port: int) -> socket.socket:
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    sock.bind((host, port))
+    return sock
+
+
 if __name__ == "__main__":
-    # Check if SSL certificates exist
-    cert_path = Path(__file__).parent / "certs" / "cert.pem"
-    key_path = Path(__file__).parent / "certs" / "key.pem"
+    base = Path(__file__).parent
+    cert_path = base / settings.ssl_certfile  # an absolute setting replaces the base
+    key_path = base / settings.ssl_keyfile
 
     ssl_config = {}
     if cert_path.exists() and key_path.exists():
@@ -24,26 +32,37 @@ if __name__ == "__main__":
     else:
         print(f"SSL certificates not found, starting with HTTP (port {settings.port})")
 
-    uvicorn.run(
-        "app.main:app",
-        host=settings.host,
-        port=settings.port,
-        reload=settings.debug,
-        reload_excludes=[
-            "*.db",
-            "*.db-journal",
-            "*.db-shm",
-            "*.db-wal",
-            "*.sqlite",
-            "*.sqlite3",
-            "*.log",
-            "*.tmp",
-            ".coverage",
-            "coverage.xml",
-            "htmlcov/*",
-            "__pycache__/*",
-            "*.pyc",
-        ],
-        log_level="info" if not settings.debug else "debug",
-        **ssl_config
-    )
+    log_level = "info" if not settings.debug else "debug"
+
+    if settings.debug:
+        # Auto-reload, for development. It has no tunnel listener.
+        uvicorn.run(
+            "app.main:app",
+            host=settings.host,
+            port=settings.port,
+            reload=True,
+            reload_excludes=[
+                "*.db",
+                "*.db-journal",
+                "*.db-shm",
+                "*.db-wal",
+                "*.sqlite",
+                "*.sqlite3",
+                "*.log",
+                "*.tmp",
+                ".coverage",
+                "coverage.xml",
+                "htmlcov/*",
+                "__pycache__/*",
+                "*.pyc",
+            ],
+            log_level=log_level,
+            **ssl_config
+        )
+    else:
+        sockets = [listening_socket(settings.host, settings.port)]
+        if settings.tunnel_port:
+            sockets.append(listening_socket("127.0.0.1", settings.tunnel_port))
+            print(f"Tunnel listener on 127.0.0.1:{settings.tunnel_port}")
+        config = uvicorn.Config("app.main:app", log_level=log_level, **ssl_config)
+        uvicorn.Server(config).run(sockets=sockets)

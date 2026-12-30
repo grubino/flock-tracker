@@ -5,7 +5,7 @@ from app.database.database import get_db
 from app.models.user import User, UserRole
 from app.models.product import Product, ProductCategory
 from app.schemas.product import ProductCreate, ProductUpdate, ProductResponse
-from app.services.auth import get_current_user, require_min_role
+from app.services.auth import get_current_active_user, require_min_role
 
 router = APIRouter(prefix="/api/products", tags=["products"])
 
@@ -14,7 +14,7 @@ router = APIRouter(prefix="/api/products", tags=["products"])
 def create_product(
     product: ProductCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(get_current_active_user)
 ):
     """Create a new product (users and admins only)"""
     # Check if SKU already exists
@@ -41,7 +41,7 @@ def get_products(
     is_active: Optional[bool] = None,
     search: Optional[str] = None,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(get_current_active_user)
 ):
     """Get all products with optional filtering"""
     query = db.query(Product)
@@ -69,7 +69,7 @@ def get_products(
 def get_product(
     product_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(get_current_active_user)
 ):
     """Get a specific product by ID"""
     query = db.query(Product).filter(Product.id == product_id)
@@ -89,7 +89,7 @@ def update_product(
     product_id: int,
     product_update: ProductUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(get_current_active_user)
 ):
     """Update a product (users and admins only)"""
     db_product = db.query(Product).filter(Product.id == product_id).first()
@@ -119,7 +119,7 @@ def update_product(
 def delete_product(
     product_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(get_current_active_user)
 ):
     """Delete a product (users and admins only)"""
     db_product = db.query(Product).filter(Product.id == product_id).first()

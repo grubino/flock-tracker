@@ -1,8 +1,89 @@
 # Flock Tracker Systemd Services
 
-This directory contains systemd service files to run all Flock Tracker components on system startup.
+## Sandboxed server (use this one)
 
-## Services
+The server runs as `flocktracker`, an account that cannot log in, inside a systemd sandbox: a read-only
+system, no home directories, no Docker, and outbound connections only to PostgreSQL, Redis and the camera.
+The ngrok tunnel, if used, runs as a second account that can reach only ngrok and the server.
+
+| What | Where |
+|---|---|
+| Code and Python environment (root's) | `/opt/flock-tracker` |
+| Settings, certificate, firewall rules, tunnel config | `/etc/flock-tracker` |
+| Uploads | `/var/lib/flock-tracker/uploads` |
+| Services | `flock-tracker`, `flock-tracker-firewall`, `flock-tracker-ngrok`, `redis-flock-tracker` |
+
+Read a script before running it with `sudo`.
+
+### First time
+
+```bash
+cd frontend && npm install && npm run build && cd ..   # web pages; frontend/.env sets their server address
+sudo scripts/install-server.sh                          # asks before switching from the old services
+sudo scripts/check-server.sh                            # must say "All checks passed"
+```
+
+### Updating
+
+```bash
+cd frontend && npm run build && cd .. && sudo scripts/deploy.sh
+```
+
+`deploy.sh` installs exactly the library versions in `backend/requirements.lock`. To update them, build a
+clean environment from `requirements.txt`, run the tests and `pip-audit`, and `pip freeze` into that file.
+
+### Going back
+
+```bash
+sudo scripts/rollback.sh
+```
+
+This restarts the old services from the old checkout with the old Python environment. It works only while
+that checkout still has the old code, so update it after you are satisfied with the new server.
+
+### The tunnel
+
+Use it only after the LAN server has run well for a few days.
+
+1. In the ngrok dashboard turn on two-factor login. Install the agent: <https://ngrok.com/download/linux>.
+2. Set new passwords for the admin and staff accounts (12 characters or more) and remove accounts you
+   do not recognise. Old, short passwords keep working until changed.
+3. `sudo scripts/setup-tunnel.sh`, then build the app as in [frontend/README.md](../frontend/README.md#android-app).
+4. `sudo systemctl start flock-tracker-ngrok`, then `scripts/check-tunnel.sh <your domain>`. Also try the app
+   on mobile data.
+5. Only if everything passes: `sudo systemctl enable flock-tracker-ngrok`.
+
+**Off switch:** `sudo systemctl disable --now flock-tracker-ngrok`. The LAN keeps working.
+
+Through the tunnel there is no admin, registration, live video, AI query or web pages, and customer
+accounts are refused.
+
+### Day to day
+
+```bash
+sudo journalctl -u flock-tracker -f
+sudo systemctl restart flock-tracker                 # after editing /etc/flock-tracker/flock-tracker.env
+sudo systemctl reload flock-tracker-firewall         # after editing /etc/flock-tracker/firewall.nft
+```
+
+A new camera, or a camera with a new address, must be added to `firewall.nft`.
+
+### Receipt scanning
+
+Off: the app does not offer receipt uploads and the server refuses them. Stored receipts can still be
+viewed. Turning it back on needs `RECEIPT_UPLOADS_ENABLED=true`, an app and web build with
+`VITE_RECEIPT_UPLOADS_ENABLED=true`, and a sandboxed Celery worker with the libraries in
+`requirements-ocr.txt`, which has not been written.
+
+## Old setup (development layout)
+
+The rest of this page describes the earlier services, which run from a checkout in a home directory, the
+backend as root. Do not expose them to the internet. `flock-tracker-backend` and `flock-tracker-celery`
+must be stopped while the sandboxed server runs.
+
+This directory also contains systemd service files to run those components on system startup.
+
+### Services
 
 1. **redis-flock-tracker.service** - Redis server (Docker container)
 2. **llama-server.service** - llama.cpp server for LLM inference

@@ -1,0 +1,76 @@
+#!/bin/bash
+# After switching over: prove the sandbox holds and the access rules answer as they should.
+#
+#   sudo scripts/check-server.sh
+set -uo pipefail
+
+[[ $EUID -eq 0 ]] || { echo "Run with sudo" >&2; exit 1; }
+pid="$(systemctl show -p MainPID --value flock-tracker)"
+[[ "$pid" != 0 ]] || { echo "flock-tracker is not running" >&2; exit 1; }
+lan="$(hostname -I | awk '{print $1}')"
+failed=0
+
+check() {   # check "what should be true" command...
+    local what="$1"
+    shift
+    if "$@" &> /dev/null; then echo "  ok    $what"; else echo "  FAIL  $what"; failed=1; fi
+}
+not() { ! "$@"; }
+# Run as an account, inside the server's view of the filesystem
+inside() { nsenter --target "$pid" --mount -- runuser -u flocktracker -- "$@"; }
+connect() { timeout 5 runuser -u "$1" -- bash -c "exec 3<> /dev/tcp/$2/$3"; }
+# A refusal proves something only if the port is open to everyone else
+blocked() {   # blocked account host port
+    if timeout 5 bash -c "exec 3<> /dev/tcp/$2/$3" 2> /dev/null; then
+        check "$1 cannot connect to $2:$3" not connect "$1" "$2" "$3"
+    else
+        echo "  --    nothing listens on $2:$3, so nothing to check"
+    fi
+}
+answers() {   # answers expected-status curl-arguments...
+    local want="$1" got
+    shift
+    got="$(curl -ks -o /dev/null -w '%{http_code}' --max-time 10 "$@")"
+    [[ "$got" == "$want" ]]
+}
+
+echo "Account and files"
+check "the server runs as flocktracker" test "$(ps -o user:32= -p "$pid" | tr -d ' ')" = flocktracker
+check "it cannot list home directories" not inside ls "/home/${SUDO_USER:-root}"
+check "it cannot use Docker" not inside test -w /run/docker.sock
+check "it cannot change its own code" not inside test -w /opt/flock-tracker/backend/app
+check "it cannot change its own settings" not inside test -w /etc/flock-tracker/flock-tracker.env
+check "it can save uploads" inside test -w /var/lib/flock-tracker/uploads
+check "the tunnel account cannot read the settings" not runuser -u flocktunnel -- test -r /etc/flock-tracker/flock-tracker.env
+
+echo "Network"
+check "the firewall rules are loaded" nft list table inet flock_tracker
+check "the server reaches PostgreSQL" connect flocktracker 127.0.0.1 5432
+check "the server reaches Redis" connect flocktracker 127.0.0.1 6379
+for port in 22 4000 5433 8000 8001 8080 8085 18789; do
+    blocked flocktracker 127.0.0.1 "$port"
+done
+blocked flocktracker "$lan" 8080
+blocked flocktracker 1.1.1.1 443
+check "the tunnel account reaches the tunnel port" connect flocktunnel 127.0.0.1 8443
+check "the tunnel account reaches ngrok" connect flocktunnel connect.ngrok-agent.com 443
+for port in 443 5432 6379 4000 8000 8080 18789; do
+    blocked flocktunnel 127.0.0.1 "$port"
+done
+blocked flocktunnel "$lan" 443
+
+echo "Answers on the LAN"
+check "the server is healthy" answers 200 https://localhost/health
+check "animals need a login" answers 401 https://localhost/api/animals
+check "locations need a login" answers 401 https://localhost/api/locations
+check "API docs are off" answers 404 https://localhost/docs
+echo "Answers on the tunnel port"
+check "animals need a login" answers 401 https://localhost:8443/api/animals
+check "admin is not there" answers 404 https://localhost:8443/api/admin/users
+check "registration is not there" answers 404 -X POST https://localhost:8443/api/auth/register
+check "web pages are not there" answers 404 https://localhost:8443/
+
+echo
+systemd-analyze security flock-tracker.service --no-pager | tail -n 1
+if (( failed )); then echo "SOMETHING FAILED. Keep the tunnel off."; exit 1; fi
+echo "All checks passed."

@@ -7,6 +7,7 @@ from app.services.image_preprocessing import (
 )
 from app.services.langchain_sql_agent import LangChainSQLAgent
 from app.database.database import SessionLocal
+from app.config import settings
 from app.models.receipt import Receipt
 from app.models.vendor import Vendor
 from app.models.expense import ExpenseCategory
@@ -175,11 +176,11 @@ def process_receipt_ocr(self, receipt_id: int, ocr_engine: str):
                 except Exception as e:
                     logger.warning(f"Image preprocessing failed, using original: {e}")
                     processed_data = receipt.file_data
-                    file_ext = receipt.filename.split(".")[-1] if "." in receipt.filename else "jpg"
+                    file_ext = {"application/pdf": "pdf", "image/png": "png"}.get(receipt.file_type, "jpg")
             else:
                 # Use original data for PDFs
                 processed_data = receipt.file_data
-                file_ext = receipt.filename.split(".")[-1] if "." in receipt.filename else "pdf"
+                file_ext = {"application/pdf": "pdf", "image/png": "png"}.get(receipt.file_type, "jpg")
 
             # Create temporary file with correct extension
             temp_file = tempfile.NamedTemporaryFile(delete=False, suffix=f".{file_ext}")
@@ -339,11 +340,11 @@ def process_batch_receipts(self, batch_id: str):
                         except Exception as e:
                             logger.warning(f"Image preprocessing failed, using original: {e}")
                             processed_data = receipt.file_data
-                            file_ext = receipt.filename.split(".")[-1] if "." in receipt.filename else "jpg"
+                            file_ext = {"application/pdf": "pdf", "image/png": "png"}.get(receipt.file_type, "jpg")
                     else:
                         # Use original data for PDFs
                         processed_data = receipt.file_data
-                        file_ext = receipt.filename.split(".")[-1] if "." in receipt.filename else "pdf"
+                        file_ext = {"application/pdf": "pdf", "image/png": "png"}.get(receipt.file_type, "jpg")
 
                     # Create temporary file with correct extension
                     temp_file = tempfile.NamedTemporaryFile(delete=False, suffix=f".{file_ext}")
@@ -535,13 +536,12 @@ def process_batch_receipts(self, batch_id: str):
 from langchain_community.agent_toolkits.sql.prompt import SQL_PREFIX
 
 @celery_app.task(bind=True, name="query_database_with_agent")
-def query_database_with_agent(self, question: str, llm_url: str = "http://localhost:8080"):
+def query_database_with_agent(self, question: str):
     """
     Query the database using natural language via LangChain SQL Agent
 
     Args:
         question: Natural language question about the data
-        llm_url: URL of the llama.cpp server (default: http://localhost:8080)
 
     Returns:
         Dict with:
@@ -551,6 +551,9 @@ def query_database_with_agent(self, question: str, llm_url: str = "http://localh
         - error: str (error message if failed)
         - intermediate_steps: list (agent's reasoning process)
     """
+    if not settings.agent_enabled:
+        raise RuntimeError("The database agent is turned off (AGENT_ENABLED)")
+
     try:
         self.update_state(
             state="PROCESSING",
@@ -559,7 +562,7 @@ def query_database_with_agent(self, question: str, llm_url: str = "http://localh
 
         # Initialize the agent
         agent = LangChainSQLAgent(
-            llm_url=llm_url,
+            llm_url=settings.agent_llm_url,
             temperature=0.1,  # Low temperature for factual responses
             prefix=SQL_PREFIX + "\nIMPORTANT: Ignore the sample rows shown when getting the schema.",
         )

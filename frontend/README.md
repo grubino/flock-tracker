@@ -23,35 +23,23 @@ certificate, so the phone needs no self-signed certificate and works away from t
 
 ### 1. Set up the tunnel (once, on the server)
 
-The tunnel makes the backend reachable by anyone on the internet. Before starting it, set a long random
-`SECRET_KEY` in the backend's `.env` and check that API routes require a login.
+Only the sandboxed server is meant to be reachable from outside. Set it up first, then the tunnel, as
+described in [systemd/README.md](../systemd/README.md). `scripts/setup-tunnel.sh` prints your address
+and the app key you need next.
 
-Install the agent with the command for your system from <https://ngrok.com/download/linux>, then:
-
-```bash
-ngrok config add-authtoken <token from the ngrok dashboard>
-ngrok http https://localhost:443    # prints your dev domain; Ctrl+C to stop
-```
-
-To run it at boot:
-
-```bash
-sudo cp ../systemd/flock-tracker-ngrok.service /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable --now flock-tracker-ngrok
-journalctl -u flock-tracker-ngrok -f
-```
-
-The free plan gives one dev domain that stays the same across restarts, with 1 GB of outbound data and
-20,000 requests a month. Photos are sent at full size, so they use most of that.
+The free ngrok plan gives one dev domain that stays the same across restarts, with 1 GB of outbound data
+and 20,000 requests a month. Lists use small thumbnails; opening photos full size uses the most.
 See [free plan limits](https://ngrok.com/docs/pricing-limits/free-plan-limits).
 
-### 2. Set the server address (once, where you build)
+### 2. Set the server address and app key (once, where you build)
 
 ```bash
 cp .env.android.example .env.android.local
-# edit .env.android.local and put in your dev domain
+# edit .env.android.local: your dev domain, and the app key from setup-tunnel.sh
 ```
+
+The tunnel lets through only requests that carry the app key, so a build without it cannot connect, and
+the build stops if it is missing. The key can be read out of an APK: share the APK with staff only.
 
 ### 3. Build
 
@@ -65,6 +53,11 @@ downloaded from `/download/apk`. To use Android Studio instead of Gradle, run `n
 after `npm run build:android`.
 
 Run `npm run build:android` again after any change to the frontend. Gradle alone packages the last copy.
+
+### After updating the server
+
+Phones need the new app: older builds cannot show photos, which now require a login, and do not send the
+app key.
 
 ### Changing the server address
 

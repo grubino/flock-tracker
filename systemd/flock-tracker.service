@@ -1,0 +1,62 @@
+# The server, boxed in: its own account, a read-only system, no home directories, no Docker.
+# Installed by scripts/install-server.sh. Its network limits are in flock-tracker-firewall.service.
+[Unit]
+Description=Flock Tracker (sandboxed)
+After=network-online.target postgresql.service redis-flock-tracker.service flock-tracker-firewall.service
+Wants=network-online.target redis-flock-tracker.service
+# Without its network limits it does not start
+Requires=flock-tracker-firewall.service
+# The old setup uses the same port
+Conflicts=flock-tracker-backend.service flock-tracker-celery.service
+
+[Service]
+Type=simple
+User=flocktracker
+Group=flocktracker
+WorkingDirectory=/opt/flock-tracker/backend
+EnvironmentFile=/etc/flock-tracker/flock-tracker.env
+ExecStart=/opt/flock-tracker/venv/bin/python run.py
+Restart=on-failure
+RestartSec=5s
+TimeoutStartSec=60
+SyslogIdentifier=flock-tracker
+# New uploads are readable by the group that owns their folder (for backups), not by others
+UMask=0027
+
+# The one privilege: listening on port 443
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+NoNewPrivileges=yes
+
+# Read-only system apart from the uploads
+ProtectSystem=strict
+ReadWritePaths=/var/lib/flock-tracker/uploads
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+InaccessiblePaths=-/run/docker.sock -/run/containerd -/run/postgresql
+
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LockPersonality=yes
+RemoveIPC=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+SystemCallErrorNumber=EPERM
+
+MemoryMax=2G
+TasksMax=256
+LimitNOFILE=4096
+
+[Install]
+WantedBy=multi-user.target

@@ -16,10 +16,11 @@ import {
   type SelectTabEvent
 } from '@fluentui/react-components';
 import { Search20Regular, Dismiss20Regular } from '@fluentui/react-icons';
-import { animalsApi, productsApi, getServerUrl } from '../../services/api';
+import { animalsApi, productsApi } from '../../services/api';
 import { AnimalType, ProductCategory } from '../../types';
 import { formatDateWithoutTimezone } from '../../utils/dateUtils';
 import type { Animal, Product } from '../../types';
+import { AuthImage } from '../AuthImage';
 
 const useStyles = makeStyles({
   container: {
@@ -310,8 +311,8 @@ const CustomerDashboard: React.FC = () => {
                     style={{ textDecoration: 'none', color: 'inherit' }}
                   >
                     {primaryPhoto && (
-                      <img
-                        src={`${getServerUrl()}/api/photographs/${primaryPhoto.id}/file`}
+                      <AuthImage
+                        photoId={primaryPhoto.id}
                         alt={animal.name || animal.tag_number}
                         style={{
                           width: '100%',

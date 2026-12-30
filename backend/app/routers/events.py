@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 from typing import List, Optional, Dict, Any
 from datetime import date, datetime
 import csv
+import logging
 import io
 from app.database.database import get_db
 from app.schemas import Event, EventCreate, EventUpdate, EventWithAnimal, EventBulkCreate
@@ -10,6 +11,8 @@ from app.services.event_service import EventService
 from app.models.event import EventType
 from app.services.auth import get_current_active_user, require_admin, require_user
 from app.models.user import User
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/events", tags=["events"])
 
@@ -196,8 +199,9 @@ async def import_events_csv(
         contents = await file.read()
         csv_text = contents.decode('utf-8')
         csv_reader = csv.DictReader(io.StringIO(csv_text))
-    except Exception as e:
-        raise HTTPException(status_code=400, detail=f"Error reading CSV file: {str(e)}")
+    except Exception:
+        logger.exception("Could not read CSV file")
+        raise HTTPException(status_code=400, detail="Error reading CSV file")
 
     # Import events
     service = EventService(db)
@@ -282,7 +286,8 @@ async def import_events_csv(
             success_count += 1
 
         except Exception as e:
-            errors.append(f"Row {row_num}: {str(e)}")
+            logger.warning(f"CSV row {row_num} failed: {e}")
+            errors.append(f"Row {row_num}: could not be imported")
             error_count += 1
 
     # Convert created events to Pydantic schemas for serialization

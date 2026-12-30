@@ -153,8 +153,7 @@ export const Register: React.FC = () => {
   const [localLoading, setLocalLoading] = useState(false);
 
   const getPasswordStrength = (password: string) => {
-    if (password.length < 6) return { strength: 'weak', text: 'Too short' };
-    if (password.length < 8) return { strength: 'medium', text: 'Could be stronger' };
+    if (password.length < 12) return { strength: 'weak', text: 'Too short: use at least 12 characters' };
     if (!/(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/.test(password)) {
       return { strength: 'medium', text: 'Add uppercase, lowercase and numbers' };
     }
@@ -183,8 +182,8 @@ export const Register: React.FC = () => {
       return;
     }
 
-    if (formData.password.length < 6) {
-      setError('Password must be at least 6 characters long');
+    if (formData.password.length < 12) {
+      setError('Password must be at least 12 characters long');
       return;
     }
 

@@ -7,7 +7,7 @@ from app.models.user import User, UserRole
 from app.models.order import Order, OrderItem, OrderStatus
 from app.models.product import Product
 from app.schemas.order import OrderCreate, OrderUpdate, OrderResponse
-from app.services.auth import get_current_user, require_min_role, require_role
+from app.services.auth import get_current_active_user, require_min_role, require_role
 
 router = APIRouter(prefix="/api/orders", tags=["orders"])
 
@@ -21,7 +21,7 @@ def generate_order_number() -> str:
 def create_order(
     order: OrderCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(get_current_active_user)
 ):
     """Create a new order"""
     if not order.items:
@@ -77,7 +77,7 @@ def get_orders(
     limit: int = Query(100, ge=1, le=1000),
     status: Optional[OrderStatus] = None,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(get_current_active_user)
 ):
     """Get orders - customers see only their orders, users/admins see all"""
     query = db.query(Order)
@@ -97,7 +97,7 @@ def get_orders(
 def get_order(
     order_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(get_current_active_user)
 ):
     """Get a specific order"""
     order = db.query(Order).filter(Order.id == order_id).first()
@@ -116,7 +116,7 @@ def update_order(
     order_id: int,
     order_update: OrderUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(get_current_active_user)
 ):
     """Update order status (users and admins only)"""
     db_order = db.query(Order).filter(Order.id == order_id).first()
@@ -136,7 +136,7 @@ def update_order(
 def delete_order(
     order_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(get_current_active_user)
 ):
     """Delete an order (admin only)"""
     db_order = db.query(Order).filter(Order.id == order_id).first()

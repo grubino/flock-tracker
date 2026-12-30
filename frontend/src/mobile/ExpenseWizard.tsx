@@ -9,6 +9,7 @@ import StatusScreen from './StatusScreen';
 import Wizard, { type Step } from './Wizard';
 import { errorText, friendlyDate, localDate, sendOrQueue, titleCase, useExit } from './helpers';
 import { BigButton, Choice, Choices, DateChoice, DoneScreen, Field, FileButton, Loading, Message } from './ui';
+import { RECEIPT_UPLOADS_ENABLED } from '../lib/features';
 
 const CATEGORIES = Object.values(ExpenseCategory);
 const AMOUNT = /^\d+(\.\d{1,2})?$/;
@@ -217,7 +218,7 @@ function ExpenseSteps({ expense, onAgain }: { expense?: Expense; onAgain: () => 
   const amountValid = AMOUNT.test(cleanAmount(amount));
   const steps: Step[] = [];
 
-  if (!expense) {
+  if (!expense && RECEIPT_UPLOADS_ENABLED) {
     steps.push({
       id: 'receipt',
       title: 'Got a receipt?',
