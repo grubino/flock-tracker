@@ -1,0 +1,23 @@
+[Unit]
+Description=ngrok tunnel to the Flock Tracker backend
+After=network-online.target flock-tracker-backend.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+# The authtoken is read from this user's ~/.config/ngrok/ngrok.yml
+User=greg
+Group=greg
+Restart=on-failure
+RestartSec=10s
+
+# The backend's certificate is self-signed. ngrok does not verify it unless asked to,
+# and this hop never leaves the machine.
+ExecStart=/usr/bin/env ngrok http https://localhost:443 --log=stdout
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=flock-tracker-ngrok
+
+[Install]
+WantedBy=multi-user.target

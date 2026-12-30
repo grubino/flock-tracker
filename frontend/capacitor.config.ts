@@ -3,12 +3,15 @@ import type { CapacitorConfig } from '@capacitor/cli';
 const config: CapacitorConfig = {
   appId: 'com.flocktracker.app',
   appName: 'Flock Tracker',
-  webDir: '../backend/static',
+  // Written by `npm run build:android`. Kept apart from backend/static, which is the live web app.
+  webDir: 'dist',
   server: {
-    androidScheme: 'https',
-    // Allow clear text traffic for local development
-    // Change this to your production API URL in production
-    cleartext: true
+    androidScheme: 'https'
+  },
+  android: {
+    // ngrok's free plan shows a warning page to anything that looks like a browser, which would
+    // break API calls and images. A non-browser user agent skips it.
+    overrideUserAgent: 'FlockTrackerAndroid'
   }
 };
 

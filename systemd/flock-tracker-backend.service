@@ -1,0 +1,30 @@
+[Unit]
+Description=Flock Tracker Backend (FastAPI)
+After=network-online.target postgresql.service redis-flock-tracker.service
+Wants=network-online.target
+Requires=redis-flock-tracker.service
+
+[Service]
+Type=simple
+User=root
+Group=root
+WorkingDirectory=/home/greg/flock-tracker/backend
+Restart=on-failure
+RestartSec=5s
+TimeoutStartSec=60
+
+# Load environment variables from .env file
+EnvironmentFile=/home/greg/flock-tracker/.env
+
+# Set Python path for imports
+Environment="PYTHONPATH=/home/greg/flock-tracker/backend"
+
+# Run uvicorn server (reads config from .env via settings)
+ExecStart=/home/greg/.flock-tracker-python-env/bin/python run.py
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=flock-tracker-backend
+
+[Install]
+WantedBy=multi-user.target

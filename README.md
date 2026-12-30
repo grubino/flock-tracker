@@ -92,6 +92,10 @@ A comprehensive web application for tracking farm animals (sheep, chickens, bees
    - Frontend: http://localhost:5173
    - Backend API: http://localhost:8000
 
+### Android App
+
+See [frontend/README.md](frontend/README.md#android-app).
+
 ## Environment Variables
 
 ### Backend (.env)
