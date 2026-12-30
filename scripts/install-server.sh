@@ -85,6 +85,7 @@ install -m 644 "$REPO/systemd/flock-tracker.service" "$REPO/systemd/flock-tracke
     /etc/systemd/system/
 systemctl daemon-reload
 systemctl enable --now flock-tracker-firewall
+systemctl reload flock-tracker-firewall   # if it was already on, load the file as it is now
 "$REPO/scripts/deploy.sh"
 
 # --- Switch over

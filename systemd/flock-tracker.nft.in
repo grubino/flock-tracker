@@ -17,6 +17,8 @@ table inet flock_tracker {
 		ct state established,related accept
 		oifname "lo" tcp dport { 5432, 6379 } accept comment "PostgreSQL and Redis"
 		@CAMERA_RULE@
+		# A reset fails at once. The default refusal takes a second per IPv6 address.
+		meta l4proto tcp counter reject with tcp reset
 		counter reject
 	}
 
@@ -29,6 +31,8 @@ table inet flock_tracker {
 		# ngrok's servers are on the internet: nothing on this network or in containers
 		ip daddr { 0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16, 224.0.0.0/3 } counter reject
 		meta nfproto ipv4 tcp dport 443 accept
+		# A reset fails at once. The default refusal takes a second per IPv6 address.
+		meta l4proto tcp counter reject with tcp reset
 		counter reject
 	}
 }
