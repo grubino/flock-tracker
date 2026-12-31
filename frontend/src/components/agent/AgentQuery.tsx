@@ -224,9 +224,9 @@ const AgentQuery: React.FC = () => {
       }
 
       setIsLoading(false);
-    } catch (err: any) {
+    } catch (err) {
       console.error('Error querying agent:', err);
-      setError(err.message || 'Failed to query the database');
+      setError((err instanceof Error && err.message) || 'Failed to query the database');
       setIsLoading(false);
     }
   };

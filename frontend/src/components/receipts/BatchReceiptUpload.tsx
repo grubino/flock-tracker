@@ -90,8 +90,9 @@ const BatchReceiptUpload: React.FC = () => {
       setBatchId(response.data.batch_id);
       setBatchStatus(batchStatus => ({ ...response.data, items: batchStatus?.items || [] }));
       setSelectedFiles([]);
-    } catch (err: any) {
-      setError(err.response?.data?.detail || 'Failed to upload files');
+    } catch (err) {
+      const { response } = err as { response?: { data?: { detail?: string } } };
+      setError(response?.data?.detail || 'Failed to upload files');
       console.error('Upload error:', err);
     } finally {
       setIsUploading(false);
@@ -178,7 +179,7 @@ const BatchReceiptUpload: React.FC = () => {
                     name="ocr-engine"
                     value={engine}
                     checked={ocrEngine === engine}
-                    onChange={(e) => setOcrEngine(e.target.value as any)}
+                    onChange={(e) => setOcrEngine(e.target.value as typeof ocrEngine)}
                     style={{ marginRight: '5px' }}
                   />
                   {engine}

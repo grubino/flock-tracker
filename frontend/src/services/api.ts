@@ -231,7 +231,12 @@ export const receiptsApi = {
   extractExpense: (id: number) => api.post<{
     status: 'success' | 'failed';
     receipt_id: number;
-    expense_data?: any;
+    expense_data?: {
+      line_items: OCRResult['items'];
+      vendor_name?: string;
+      expense_date?: string;
+      amount?: string;
+    };
     error?: string;
     attempts: number;
   }>(`/api/receipts/${id}/extract-expense`),
