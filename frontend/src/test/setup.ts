@@ -133,6 +133,7 @@ vi.mock('../services/offlineQueue', () => ({
 // Mock the entire api module to prevent real axios instance creation
 vi.mock('../services/api', () => ({
   default: mockApi,
+  getServerUrl: () => 'http://localhost:8000',
   animalsApi: mockAnimalsApi,
   eventsApi: mockEventsApi,
   locationsApi: mockLocationsApi,
