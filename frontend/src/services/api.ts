@@ -11,7 +11,9 @@ interface QueuedError extends Error {
 // Get server URL from localStorage or fall back to environment variable
 export const getServerUrl = (): string => {
   const storedUrl = localStorage.getItem('server_url');
-  return storedUrl || import.meta.env.VITE_API_URL || 'http://localhost:8000';
+  // A built web app with no address set talks to the server that served it
+  const fallback = import.meta.env.PROD ? window.location.origin : 'http://localhost:8000';
+  return storedUrl || import.meta.env.VITE_API_URL || fallback;
 };
 
 const api = axios.create({

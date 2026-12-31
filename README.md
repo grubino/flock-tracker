@@ -194,3 +194,9 @@ gunicorn app.main:app -w 4 -k uvicorn.workers.UvicornWorker
 ## License
 
 MIT License - see LICENSE file for details.
+
+## Builds
+
+The `Build` workflow (`.github/workflows/build.yml`) checks the container build on pull requests. On pushes to `main` and on `v*` tags it publishes the image.
+
+**Container** (`Dockerfile.app`: the server and web app): `ghcr.io/grubino/flock-tracker`, tagged `latest`, `sha-…` and the version. It needs `DATABASE_URL`, `SECRET_KEY` and `REDIS_URL`, and storage mounted at `/app/uploads`. Optional repository variables: `WEB_API_URL` (only if the API is at a different address from the pages) and `GOOGLE_CLIENT_ID`.
