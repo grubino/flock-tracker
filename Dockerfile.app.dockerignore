@@ -1,0 +1,15 @@
+# Only what Dockerfile.app copies, so local secrets and uploads never reach the build
+*
+!backend/requirements.lock
+!backend/app
+!backend/generated
+!backend/alembic
+!backend/alembic.ini
+!backend/run.py
+!frontend
+frontend/node_modules
+frontend/dist
+frontend/android
+**/.env*
+**/*.local
+**/__pycache__

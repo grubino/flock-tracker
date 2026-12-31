@@ -194,3 +194,19 @@ gunicorn app.main:app -w 4 -k uvicorn.workers.UvicornWorker
 ## License
 
 MIT License - see LICENSE file for details.
+
+## Builds
+
+The `Build` workflow (`.github/workflows/build.yml`) checks both builds on pull requests. On pushes to `main` and on `v*` tags it publishes them.
+
+**Container** (`Dockerfile.app`: the server and web app): `ghcr.io/grubino/flock-tracker`, tagged `latest`, `sha-…` and the version. It needs `DATABASE_URL`, `SECRET_KEY` and `REDIS_URL`, and storage mounted at `/app/uploads`. Optional repository variables: `WEB_API_URL` (only if the API is at a different address from the pages) and `GOOGLE_CLIENT_ID`.
+
+**Android app**: the `flock-tracker-apk` download on the workflow run, kept 30 days. It is published only once these repository secrets are set:
+
+| Secret | Value |
+| --- | --- |
+| `ANDROID_API_URL` | Public https address of the server, no trailing slash |
+| `ANDROID_APP_KEY` | The key in the tunnel's policy (`APP_KEY`) |
+| `ANDROID_KEYSTORE_BASE64` | `base64 -w0 ~/.android/debug.keystore`, from the machine that built the installed app |
+
+The APK contains the address and the app key, and in a public repository anyone signed in to GitHub can download it. Set these secrets only if that is acceptable, or make the repository private first.
