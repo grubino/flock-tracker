@@ -148,7 +148,7 @@ const ReceiptUpload: React.FC<ReceiptUploadProps> = ({ onComplete }) => {
             setLlmError("no expenses found.")
           } else {
             const p: OCRResult = {
-              items: r.line_items.map((i: any) => ({amount: i.amount, category: i.category, description: i.description})),
+              items: r.line_items.map((i) => ({amount: i.amount, category: i.category, description: i.description})),
               vendor: r.vendor_name,
               raw_text: ocrResult?.raw_text || '',
               date: r.expense_date,
@@ -161,7 +161,7 @@ const ReceiptUpload: React.FC<ReceiptUploadProps> = ({ onComplete }) => {
         setLlmError(response.data.error || 'Unknown error');
       }
     },
-    onError: (error: any) => {
+    onError: (error: Error & { response?: { data?: { detail?: string } } }) => {
       setLlmError(error.response?.data?.detail || error.message || 'Failed to extract expense data');
     },
   });
