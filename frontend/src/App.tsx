@@ -1,8 +1,8 @@
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { GoogleOAuthProvider } from '@react-oauth/google';
-import { FluentProvider, webLightTheme } from '@fluentui/react-components';
+import { FluentProvider, Spinner, webLightTheme } from '@fluentui/react-components';
 import { AuthProvider } from './contexts/AuthContext';
 import { OfflineProvider } from './contexts/OfflineContext';
 import { OfflineIndicator } from './components/OfflineIndicator';
@@ -37,7 +37,6 @@ import LivestreamForm from './components/livestreams/LivestreamForm';
 import LivestreamViewer from './components/livestreams/LivestreamViewer';
 import UserManagement from './components/admin/UserManagement';
 import CustomerDashboard from './components/customer/CustomerDashboard';
-import AgentQuery from './components/agent/AgentQuery';
 import { RoleGuard } from './components/auth/RoleGuard';
 import { useAuth } from './contexts/AuthContext';
 import { createQueryClient, persisterOptions } from './lib/queryPersister';
@@ -55,6 +54,9 @@ import { HomeScreen, MoreScreen } from './mobile/HomeScreens';
 import { AGENT_ENABLED, RECEIPT_UPLOADS_ENABLED } from './lib/features';
 
 const queryClient = createQueryClient();
+
+// The chat UI and assistant-ui load only when the agent page opens.
+const AgentQuery = lazy(() => import('./components/agent/AgentQuery'));
 
 /** The Android app gets its own one-handed version of some screens. */
 const view = (web: React.ReactElement, mobile: React.ReactElement) => (isMobileApp ? mobile : web);
@@ -397,7 +399,13 @@ const AppContent: React.FC = () => {
                     <ProtectedRoute>
                       <RoleGuard minRole="user">
                         <Layout>
-                          <AgentQuery />
+                          <Suspense fallback={
+                            <div style={{ display: 'flex', justifyContent: 'center', padding: '48px 0' }}>
+                              <Spinner label="Loading…" />
+                            </div>
+                          }>
+                            <AgentQuery />
+                          </Suspense>
                         </Layout>
                       </RoleGuard>
                     </ProtectedRoute>

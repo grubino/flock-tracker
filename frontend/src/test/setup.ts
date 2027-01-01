@@ -3,7 +3,7 @@ import { cleanup } from '@testing-library/react';
 import { afterEach, vi } from 'vitest';
 
 // Create hoisted mocks to ensure they're applied before any imports
-const { mockOfflineQueue, mockAxios, mockApi, mockAnimalsApi, mockEventsApi, mockLocationsApi, mockExpensesApi, mockProductsApi } = vi.hoisted(() => {
+const { mockOfflineQueue, mockAxios, mockApi, mockAnimalsApi, mockEventsApi, mockLocationsApi, mockExpensesApi, mockProductsApi, mockAgentApi } = vi.hoisted(() => {
   // Create mock axios instance
   const createMockAxiosInstance = () => {
     const instance: any = vi.fn(() => Promise.resolve({ data: {} }));
@@ -116,6 +116,10 @@ const { mockOfflineQueue, mockAxios, mockApi, mockAnimalsApi, mockEventsApi, moc
       update: vi.fn(() => Promise.resolve({ data: {} })),
       delete: vi.fn(() => Promise.resolve({ data: {} })),
     },
+    mockAgentApi: {
+      ask: vi.fn(),
+      getAnswer: vi.fn(),
+    },
   };
 });
 
@@ -139,7 +143,29 @@ vi.mock('../services/api', () => ({
   locationsApi: mockLocationsApi,
   expensesApi: mockExpensesApi,
   productsApi: mockProductsApi,
+  agentApi: mockAgentApi,
 }));
+
+// Node 26 exposes an experimental localStorage global that can be unavailable,
+// shadowing jsdom's. Give tests a plain in-memory store when localStorage is missing.
+if (typeof globalThis.localStorage === 'undefined') {
+  const store = new Map<string, string>();
+  const memoryStorage: Storage = {
+    get length() {
+      return store.size;
+    },
+    clear: () => store.clear(),
+    getItem: key => store.get(key) ?? null,
+    key: index => [...store.keys()][index] ?? null,
+    removeItem: key => {
+      store.delete(key);
+    },
+    setItem: (key, value) => {
+      store.set(key, String(value));
+    },
+  };
+  vi.stubGlobal('localStorage', memoryStorage);
+}
 
 // Cleanup after each test
 afterEach(() => {
@@ -170,3 +196,13 @@ Object.defineProperty(window, 'matchMedia', {
     dispatchEvent: vi.fn(),
   })),
 });
+
+// assistant-ui's chat viewport watches its own size; jsdom has no ResizeObserver
+if (typeof globalThis.ResizeObserver === 'undefined') {
+  class ResizeObserverStub {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
+  vi.stubGlobal('ResizeObserver', ResizeObserverStub);
+}

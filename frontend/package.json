@@ -17,6 +17,7 @@
     "generate": "npm run generate:types && npm run generate:api"
   },
   "dependencies": {
+    "@assistant-ui/react": "^0.16.2",
     "@auth0/auth0-react": "^2.5.0",
     "@capacitor/android": "^7.4.3",
     "@capacitor/app": "^7.1.2",

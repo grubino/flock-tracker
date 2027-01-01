@@ -1,0 +1,600 @@
+/*
+ * Chat screen for both the web app and the Android app.
+ * Scoped under .a-* so nothing else changes. Mobile sizes live in the html.mobile-app rules.
+ */
+
+.a-page {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 900px;
+  height: calc(100vh - 100px);
+  height: calc(100dvh - 100px);
+  min-height: 420px;
+  margin: 0 auto;
+}
+
+.a-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.a-header__icon {
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  color: #166534;
+}
+
+.a-header h1 {
+  margin: 0;
+  font-size: 24px;
+  line-height: 1.25;
+  color: #1a1a1a;
+}
+
+.a-header p {
+  margin: 2px 0 0;
+  font-size: 14px;
+  color: #424242;
+}
+
+.a-card {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid #d7ded9;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+
+.a-chat {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.a-chat__body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.a-chat__viewport {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px;
+}
+
+/* ---------- Empty state ---------- */
+
+.a-empty {
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  max-width: 560px;
+  padding: 16px 0;
+  text-align: center;
+}
+
+.a-empty__icon {
+  width: 48px;
+  height: 48px;
+  color: #166534;
+}
+
+.a-empty h2 {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.25;
+  color: #1a1a1a;
+}
+
+.a-empty p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+  color: #424242;
+}
+
+.a-suggestions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  margin-top: 8px;
+}
+
+.a-suggestion {
+  min-height: 48px;
+  padding: 10px 16px;
+  border: 2px solid #c9d2cb;
+  border-radius: 12px;
+  background: #fff;
+  color: #1a1a1a;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.a-suggestion:hover:not(:disabled) {
+  border-color: #166534;
+  background: #e4f5e9;
+}
+
+.a-suggestion:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* ---------- Messages ---------- */
+
+.a-msg {
+  display: flex;
+  gap: 10px;
+  min-width: 0;
+}
+
+.a-msg--user {
+  justify-content: flex-end;
+}
+
+.a-msg--assistant {
+  justify-content: flex-start;
+  align-items: flex-start;
+}
+
+.a-avatar {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: #e4f5e9;
+  color: #166534;
+}
+
+.a-avatar svg {
+  width: 20px;
+  height: 20px;
+}
+
+.a-msg__body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.a-bubble {
+  max-width: 85%;
+  padding: 10px 14px;
+  border-radius: 16px 16px 4px 16px;
+  background: #166534;
+  color: #fff;
+  font-size: 15px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.a-answer {
+  max-width: 100%;
+  color: #1a1a1a;
+  font-size: 15px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.a-thinking {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  color: #424242;
+  font-size: 15px;
+}
+
+.a-stopped {
+  margin: 0;
+  color: #5c665f;
+  font-size: 14px;
+  font-style: italic;
+}
+
+.a-error {
+  max-width: 100%;
+  padding: 12px 14px;
+  border: 2px solid #a4000f;
+  border-left-width: 8px;
+  border-radius: 12px;
+  background: #fde7e9;
+  color: #1a1a1a;
+  font-size: 15px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+/* The SQL behind an answer */
+.a-sql {
+  max-width: 100%;
+  margin: 2px 0 0;
+  overflow: hidden;
+  border: 1px solid #c9d2cb;
+  border-radius: 10px;
+  background: #f8faf8;
+}
+
+.a-sql summary {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 8px 12px;
+  color: #424242;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.a-sql pre {
+  margin: 0;
+  padding: 10px 12px;
+  overflow-x: auto;
+  border-top: 1px solid #c9d2cb;
+  background: #f4f6f4;
+  color: #1a1a1a;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Copy / ask again */
+.a-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.a-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 4px 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: #424242;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.a-action svg {
+  width: 18px;
+  height: 18px;
+}
+
+.a-action:hover:not(:disabled) {
+  background: #eef3ef;
+  color: #166534;
+}
+
+.a-action:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.a-action[data-copied='true'] {
+  color: #166534;
+}
+
+/* ---------- Composer ---------- */
+
+.a-composer-wrap {
+  flex-shrink: 0;
+  padding: 12px;
+  padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid #d7ded9;
+  background: #fff;
+}
+
+.a-composer {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.a-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  max-height: 160px;
+  padding: 11px 14px;
+  border: 2px solid #3f4a43;
+  border-radius: 14px;
+  background: #fff;
+  color: #1a1a1a;
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.4;
+  resize: none;
+}
+
+.a-input:focus {
+  outline: 4px solid #22a352;
+  outline-offset: 1px;
+  border-color: #166534;
+}
+
+.a-input:disabled {
+  background: #f1f4f2;
+  color: #5c665f;
+}
+
+.a-btn {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 16px;
+  border: 2px solid #166534;
+  border-radius: 14px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.a-btn svg {
+  width: 20px;
+  height: 20px;
+}
+
+.a-btn:disabled {
+  border-color: #b5bdb7;
+  background: #e3e7e4;
+  color: #5c665f;
+  cursor: default;
+}
+
+.a-send {
+  background: #166534;
+  color: #fff;
+}
+
+.a-send:hover:not(:disabled) {
+  background: #11512c;
+}
+
+.a-cancel {
+  background: #fff;
+  color: #a4000f;
+  border-color: #a4000f;
+}
+
+.a-cancel:hover:not(:disabled) {
+  background: #fde7e9;
+}
+
+.a-note {
+  margin: 8px 2px 0;
+  color: #5c665f;
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.a-scroll-bottom {
+  position: absolute;
+  right: 16px;
+  bottom: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid #c9d2cb;
+  border-radius: 50%;
+  background: #fff;
+  color: #166534;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+  cursor: pointer;
+}
+
+.a-scroll-bottom svg {
+  width: 22px;
+  height: 22px;
+}
+
+/* ---------- Android app ---------- */
+
+/* The chat scrolls inside the viewport, so the page itself must not scroll */
+.m-main:has(.a-page) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+html.mobile-app .a-page {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+  max-width: none;
+  margin: 0;
+  gap: 0;
+}
+
+html.mobile-app .a-header {
+  display: none;
+}
+
+html.mobile-app .a-card {
+  flex: 1;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+html.mobile-app .a-chat__viewport {
+  gap: 16px;
+  padding: 14px 12px 16px;
+}
+
+html.mobile-app .a-empty {
+  gap: 12px;
+  padding: 12px 4px;
+}
+
+html.mobile-app .a-empty__icon {
+  width: 56px;
+  height: 56px;
+}
+
+html.mobile-app .a-empty h2 {
+  font-size: 26px;
+}
+
+html.mobile-app .a-empty p {
+  font-size: 18px;
+}
+
+html.mobile-app .a-suggestions {
+  gap: 12px;
+}
+
+html.mobile-app .a-suggestion {
+  min-height: 72px;
+  padding: 12px 16px;
+  border-radius: 16px;
+  font-size: 20px;
+}
+
+html.mobile-app .a-avatar {
+  width: 36px;
+  height: 36px;
+}
+
+html.mobile-app .a-avatar svg {
+  width: 24px;
+  height: 24px;
+}
+
+html.mobile-app .a-bubble {
+  max-width: 88%;
+  padding: 12px 16px;
+  border-radius: 18px 18px 4px 18px;
+  font-size: 20px;
+  line-height: 1.4;
+}
+
+html.mobile-app .a-answer {
+  font-size: 20px;
+  line-height: 1.5;
+}
+
+html.mobile-app .a-thinking {
+  font-size: 20px;
+}
+
+html.mobile-app .a-stopped {
+  font-size: 17px;
+}
+
+html.mobile-app .a-error {
+  padding: 14px;
+  font-size: 20px;
+}
+
+html.mobile-app .a-sql summary {
+  min-height: 56px;
+  padding: 8px 14px;
+  font-size: 18px;
+}
+
+html.mobile-app .a-sql pre {
+  padding: 12px 14px;
+  font-size: 15px;
+}
+
+html.mobile-app .a-action {
+  min-width: 56px;
+  min-height: 56px;
+  padding: 0 12px;
+  font-size: 18px;
+}
+
+html.mobile-app .a-action svg {
+  width: 24px;
+  height: 24px;
+}
+
+html.mobile-app .a-scroll-bottom {
+  right: 12px;
+  bottom: 10px;
+  width: 56px;
+  height: 56px;
+}
+
+html.mobile-app .a-scroll-bottom svg {
+  width: 28px;
+  height: 28px;
+}
+
+html.mobile-app .a-composer-wrap {
+  padding: 10px 12px;
+  padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+}
+
+html.mobile-app .a-input {
+  min-height: 64px;
+  max-height: 140px;
+  padding: 14px;
+  border-radius: 16px;
+  font-size: 20px;
+}
+
+html.mobile-app .a-btn {
+  min-height: 64px;
+  padding: 0 16px;
+  border-radius: 16px;
+  font-size: 20px;
+}
+
+html.mobile-app .a-btn svg {
+  width: 26px;
+  height: 26px;
+}
+
+html.mobile-app .a-note {
+  margin-top: 6px;
+  font-size: 15px;
+}
