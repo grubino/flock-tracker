@@ -7,6 +7,7 @@ from app.schemas.expense import ExpenseCreate, ExpenseUpdate, ExpenseResponse
 from app.models.expense import Expense, ExpenseCategory
 from app.models.expense_line_item import ExpenseLineItem
 from app.models.batch_receipt import BatchReceiptItem
+from app.models.vendor import Vendor
 from app.services.auth import get_current_active_user, require_user
 from app.models.user import User
 
@@ -42,7 +43,7 @@ def list_expenses(
     if end_date:
         query = query.filter(Expense.expense_date <= end_date)
     if vendor:
-        query = query.filter(Expense.vendor.ilike(f"%{vendor}%"))
+        query = query.filter(Expense.vendor.has(Vendor.name.ilike(f"%{vendor}%")))
 
     query = query.order_by(Expense.expense_date.desc())
     expenses = query.offset(skip).limit(limit).all()
