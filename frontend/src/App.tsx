@@ -43,6 +43,7 @@ import { createQueryClient, persisterOptions } from './lib/queryPersister';
 import { useTokenRefresh } from './hooks/useTokenRefresh';
 import { useServerVersion } from './hooks/useServerVersion';
 import { isMobileApp } from './mobile/platform';
+import RestoreCamera from './mobile/RestoreCamera';
 import { mobileTheme } from './mobile/theme';
 import EventWizard from './mobile/EventWizard';
 import AnimalWizard from './mobile/AnimalWizard';
@@ -91,6 +92,7 @@ const AppContent: React.FC = () => {
 
   return (
     <Router>
+      <RestoreCamera />
       {/* The Android layout has its own banner that does not cover buttons */}
       {!isMobileApp && <OfflineIndicator />}
       <Routes>

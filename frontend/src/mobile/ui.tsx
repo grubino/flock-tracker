@@ -1,4 +1,6 @@
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
+import { claimRestoredPhoto, takePhoto } from './camera';
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { CheckmarkCircle32Filled } from '@fluentui/react-icons';
@@ -152,6 +154,24 @@ export function FileButton({ label, accept, capture, variant, icon, onFile }: {
   onFile: (file: File) => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
+  // In the Android app the camera plugin is used: it can deliver the photo even if the app was closed
+  const native = capture && Capacitor.isNativePlatform();
+
+  const receive = useRef(onFile);
+  useEffect(() => {
+    receive.current = onFile;
+  });
+  useEffect(() => {
+    const file = native ? claimRestoredPhoto() : null;
+    if (file) receive.current(file);
+  }, [native]);
+
+  const open = () => {
+    if (!native) input.current?.click();
+    // If the plugin fails, the ordinary file input can still open the camera
+    else takePhoto().then(file => { if (file) receive.current(file); }, () => input.current?.click());
+  };
+
   return (
     <>
       <input
@@ -166,7 +186,7 @@ export function FileButton({ label, accept, capture, variant, icon, onFile }: {
           if (file) onFile(file);
         }}
       />
-      <BigButton variant={variant} icon={icon} onClick={() => input.current?.click()}>{label}</BigButton>
+      <BigButton variant={variant} icon={icon} onClick={open}>{label}</BigButton>
     </>
   );
 }
