@@ -26,6 +26,8 @@ import {
 import { MoreHorizontal24Regular, Add24Regular } from '@fluentui/react-icons';
 import { expensesApi } from '../../services/api';
 import { ExpenseCategory } from '../../types';
+import ExpenseCards from '../../mobile/ExpenseCards';
+import { isMobileApp } from '../../mobile/platform';
 
 const useStyles = makeStyles({
   container: {
@@ -125,6 +127,9 @@ const ExpenseList: React.FC = () => {
 
   const totalExpenses = expenses?.reduce((sum, exp) => sum + parseFloat(exp.amount), 0) || 0;
 
+  const categoryLabel = (category: string) =>
+    categoryOptions.find(opt => opt.key === category)?.text || category;
+
   const formatCurrency = (amount: string) => {
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
@@ -148,7 +153,7 @@ const ExpenseList: React.FC = () => {
           appearance="primary"
           icon={<Add24Regular />}
           onClick={() => navigate('/expenses/new')}
-          style={{ width: '20%' }}
+          style={isMobileApp ? undefined : { width: '20%' }}
         >
           Add Expense
         </Button>
@@ -222,79 +227,92 @@ const ExpenseList: React.FC = () => {
         </Button>
       </Card>
 
-      <Card>
-        <div className={styles.tableContainer}>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHeaderCell>Date</TableHeaderCell>
-                <TableHeaderCell>Category</TableHeaderCell>
-                <TableHeaderCell>Description</TableHeaderCell>
-                <TableHeaderCell>Vendor</TableHeaderCell>
-                <TableHeaderCell>Amount</TableHeaderCell>
-                <TableHeaderCell>Actions</TableHeaderCell>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {isLoading && (
+      {isMobileApp ? (
+        <>
+          {isLoading && <Text>Loading...</Text>}
+          {!isLoading && expenses?.length === 0 && <Text>No expenses found</Text>}
+          <ExpenseCards
+            expenses={expenses ?? []}
+            categoryLabel={categoryLabel}
+            formatCurrency={formatCurrency}
+            formatDate={formatDate}
+            onOpen={(id) => navigate(`/expenses/${id}/edit`)}
+            onDelete={handleDelete}
+          />
+        </>
+      ) : (
+        <Card>
+          <div className={styles.tableContainer}>
+            <Table>
+              <TableHeader>
                 <TableRow>
-                  <TableCell colSpan={6}>Loading...</TableCell>
+                  <TableHeaderCell>Date</TableHeaderCell>
+                  <TableHeaderCell>Category</TableHeaderCell>
+                  <TableHeaderCell>Description</TableHeaderCell>
+                  <TableHeaderCell>Vendor</TableHeaderCell>
+                  <TableHeaderCell>Amount</TableHeaderCell>
+                  <TableHeaderCell>Actions</TableHeaderCell>
                 </TableRow>
-              )}
-              {!isLoading && expenses?.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={6}>No expenses found</TableCell>
-                </TableRow>
-              )}
-              {expenses?.map((expense) => (
-                <React.Fragment key={expense.id}>
-                  <TableRow
-                    className={styles.clickableRow}
-                    onClick={() => navigate(`/expenses/${expense.id}/edit`)}
-                  >
-                    <TableCell>{formatDate(expense.expense_date)}</TableCell>
-                    <TableCell>
-                      {categoryOptions.find(opt => opt.key === expense.category)?.text || expense.category}
-                    </TableCell>
-                    <TableCell>
-                      {expense.description}
-                      {expense.line_items && expense.line_items.length > 0 && (
-                        <Text size={200} block style={{ color: tokens.colorNeutralForeground3 }}>
-                          {expense.line_items.length} line item{expense.line_items.length > 1 ? 's' : ''}
-                        </Text>
-                      )}
-                      {expense.receipt && (
-                        <Text size={200} block style={{ color: tokens.colorBrandForeground1 }}>
-                          📎 Receipt attached
-                        </Text>
-                      )}
-                    </TableCell>
-                    <TableCell>{expense.vendor?.name || '-'}</TableCell>
-                    <TableCell>{formatCurrency(expense.amount)}</TableCell>
-                    <TableCell onClick={(e) => e.stopPropagation()}>
-                      <Menu>
-                        <MenuTrigger disableButtonEnhancement>
-                          <Button icon={<MoreHorizontal24Regular />} appearance="subtle" />
-                        </MenuTrigger>
-                        <MenuPopover>
-                          <MenuList>
-                            <MenuItem onClick={() => navigate(`/expenses/${expense.id}/edit`)}>
-                              Edit
-                            </MenuItem>
-                            <MenuItem onClick={() => handleDelete(expense.id)}>
-                              Delete
-                            </MenuItem>
-                          </MenuList>
-                        </MenuPopover>
-                      </Menu>
-                    </TableCell>
+              </TableHeader>
+              <TableBody>
+                {isLoading && (
+                  <TableRow>
+                    <TableCell colSpan={6}>Loading...</TableCell>
                   </TableRow>
-                </React.Fragment>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-      </Card>
+                )}
+                {!isLoading && expenses?.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={6}>No expenses found</TableCell>
+                  </TableRow>
+                )}
+                {expenses?.map((expense) => (
+                  <React.Fragment key={expense.id}>
+                    <TableRow
+                      className={styles.clickableRow}
+                      onClick={() => navigate(`/expenses/${expense.id}/edit`)}
+                    >
+                      <TableCell>{formatDate(expense.expense_date)}</TableCell>
+                      <TableCell>{categoryLabel(expense.category)}</TableCell>
+                      <TableCell>
+                        {expense.description}
+                        {expense.line_items && expense.line_items.length > 0 && (
+                          <Text size={200} block style={{ color: tokens.colorNeutralForeground3 }}>
+                            {expense.line_items.length} line item{expense.line_items.length > 1 ? 's' : ''}
+                          </Text>
+                        )}
+                        {expense.receipt && (
+                          <Text size={200} block style={{ color: tokens.colorBrandForeground1 }}>
+                            📎 Receipt attached
+                          </Text>
+                        )}
+                      </TableCell>
+                      <TableCell>{expense.vendor?.name || '-'}</TableCell>
+                      <TableCell>{formatCurrency(expense.amount)}</TableCell>
+                      <TableCell onClick={(e) => e.stopPropagation()}>
+                        <Menu>
+                          <MenuTrigger disableButtonEnhancement>
+                            <Button icon={<MoreHorizontal24Regular />} appearance="subtle" />
+                          </MenuTrigger>
+                          <MenuPopover>
+                            <MenuList>
+                              <MenuItem onClick={() => navigate(`/expenses/${expense.id}/edit`)}>
+                                Edit
+                              </MenuItem>
+                              <MenuItem onClick={() => handleDelete(expense.id)}>
+                                Delete
+                              </MenuItem>
+                            </MenuList>
+                          </MenuPopover>
+                        </Menu>
+                      </TableCell>
+                    </TableRow>
+                  </React.Fragment>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        </Card>
+      )}
     </div>
   );
 };
