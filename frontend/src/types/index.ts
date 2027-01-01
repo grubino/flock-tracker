@@ -305,20 +305,36 @@ export interface Receipt {
   file_path: string;
   file_type: string;
   raw_text?: string;
-  extracted_data?: OCRExtractedData;
+  extracted_data?: ReceiptReading;
   expense_id?: number;
   created_at: string;
   updated_at: string;
 }
 
-export interface OCRExtractedData {
-  vendor?: string;
-  items: Array<{
+/** What the AI worker found on a receipt. Money is text, with two decimal places. */
+export interface ReceiptReading {
+  vendor_name: string | null;
+  expense_date: string | null;
+  amount: string | null;
+  category: ExpenseCategory;
+  description: string;
+  notes: string | null;
+  line_items: Array<{
     description: string;
+    category: ExpenseCategory;
+    quantity: string | null;
+    unit_price: string | null;
     amount: string;
   }>;
-  total?: string;
-  date?: string;
+  /** The model that read it. Absent from what the old OCR stored. */
+  read_by?: string;
+}
+
+/** How something handed to the AI worker is going. */
+export interface TaskOutcome<T> {
+  status: 'pending' | 'completed' | 'failed';
+  result?: T;
+  error?: string;
 }
 
 export interface BatchReceiptItem {
@@ -348,18 +364,6 @@ export interface BatchReceiptUpload {
 
 export interface BatchReceiptStatus extends BatchReceiptUpload {
   items: BatchReceiptItem[];
-}
-
-export interface OCRResult {
-  raw_text: string;
-  vendor?: string;
-  items: Array<{
-    description: string;
-    category?: ExpenseCategory;
-    amount: string;
-  }>;
-  total?: string;
-  date?: string;
 }
 
 export interface Product {

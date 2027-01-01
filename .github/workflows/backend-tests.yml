@@ -6,11 +6,15 @@ on:
     paths:
       - 'backend/**'
       - '.github/workflows/backend-tests.yml'
+      - 'systemd/ai-db-roles.sql'
+      - 'frontend/src/types/index.ts'
   pull_request:
     branches: [ main, develop ]
     paths:
       - 'backend/**'
       - '.github/workflows/backend-tests.yml'
+      - 'systemd/ai-db-roles.sql'
+      - 'frontend/src/types/index.ts'
 
 jobs:
   test:
@@ -18,7 +22,7 @@ jobs:
 
     services:
       postgres:
-        image: postgres:15
+        image: postgres:16
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -51,11 +55,6 @@ jobs:
         cache: 'pip'
         cache-dependency-path: backend/requirements*.txt
 
-    - name: Install system dependencies
-      run: |
-        sudo apt-get update
-        sudo apt-get install -y tesseract-ocr poppler-utils
-
     - name: Install Python dependencies
       working-directory: backend
       run: |
@@ -69,6 +68,8 @@ jobs:
         REDIS_URL: redis://localhost:6379/0
         SECRET_KEY: test-secret-key-for-github-actions
         ENVIRONMENT: test
+        # The AI database roles are tried on a database of the test's own, made on this server
+        AI_ROLES_TEST_URL: postgresql://postgres:postgres@localhost:5432/postgres
       run: |
         pytest
 

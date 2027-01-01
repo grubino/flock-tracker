@@ -1,5 +1,5 @@
 import axios, { AxiosError } from 'axios';
-import type { Animal, Event, Location, AnimalLocation, AnimalCreateRequest, EventCreateRequest, LocationCreateRequest, Expense, ExpenseCreateRequest, Vendor, VendorCreateRequest, Receipt, OCRResult, Product, ProductCreateRequest, CareSchedule, CareScheduleCreateRequest, CareCompletion, CareCompletionCreateRequest, UpcomingTask, TaskSummary, BatchReceiptUpload, BatchReceiptStatus, Livestream, LivestreamCreateRequest, NecropsyReport, BreedComponent, Breed } from '../types';
+import type { Animal, Event, Location, AnimalLocation, AnimalCreateRequest, EventCreateRequest, LocationCreateRequest, Expense, ExpenseCreateRequest, Vendor, VendorCreateRequest, Receipt, ReceiptReading, TaskOutcome, Product, ProductCreateRequest, CareSchedule, CareScheduleCreateRequest, CareCompletion, CareCompletionCreateRequest, UpcomingTask, TaskSummary, BatchReceiptUpload, BatchReceiptStatus, Livestream, LivestreamCreateRequest, NecropsyReport, BreedComponent, Breed } from '../types';
 import { offlineQueue } from './offlineQueue';
 import { getSignedInEmail } from './session';
 
@@ -67,12 +67,15 @@ api.interceptors.response.use(
         return Promise.reject(error);
       }
 
-      // Don't queue file uploads or special endpoints
+      // Don't queue file uploads or special endpoints. A question or a reading sent hours later
+      // would cost money and have nobody waiting for it.
       const contentType = error.config.headers?.['Content-Type'];
       const skipQueue =
         error.config.url?.includes('/upload') ||
         error.config.url?.includes('/login') ||
         error.config.url?.includes('/register') ||
+        error.config.url?.includes('/agent/') ||
+        error.config.url?.endsWith('/process') ||
         (typeof contentType === 'string' && contentType.includes('multipart/form-data'));
 
       if (!skipQueue) {
@@ -212,40 +215,17 @@ export const receiptsApi = {
       },
     });
   },
-  process: (id: number, ocrEngine?: 'tesseract' | 'easyocr' | 'got-ocr' | 'chandra' | 'paddleocr' | 'donut') => api.post<{
-    status: string;
-    task_id?: string;
-    result?: OCRResult;
-    message?: string;
-    ocr_engine?: string;
-  }>(`/api/receipts/${id}/process`, {}, {
-    params: { ocr_engine: ocrEngine || 'tesseract' }
-  }),
-  getTaskStatus: (taskId: string) => api.get<{
-    status: string;
-    task_id: string;
-    result?: OCRResult;
-    message?: string;
-    error?: string;
-  }>(`/api/receipts/task/${taskId}`),
-  extractExpense: (id: number) => api.post<{
-    status: 'success' | 'failed';
-    receipt_id: number;
-    expense_data?: {
-      line_items: OCRResult['items'];
-      vendor_name?: string;
-      expense_date?: string;
-      amount?: string;
-    };
-    error?: string;
-    attempts: number;
-  }>(`/api/receipts/${id}/extract-expense`),
+  process: (id: number) => api.post<{
+    status: 'processing' | 'completed';
+    task_id: string | null;
+    result?: ReceiptReading;
+  }>(`/api/receipts/${id}/process`),
+  getTaskStatus: (taskId: string) => api.get<TaskOutcome<ReceiptReading>>(`/api/receipts/task/${taskId}`),
   delete: (id: number) => api.delete(`/api/receipts/${id}`),
-  batchUpload: (files: File[], ocrEngine: 'tesseract' | 'easyocr' | 'got-ocr' | 'chandra' | 'paddleocr' | 'donut' = 'tesseract') => {
+  batchUpload: (files: File[]) => {
     const formData = new FormData();
     files.forEach(file => formData.append('files', file));
     return api.post<BatchReceiptUpload>('/api/receipts/batch-upload', formData, {
-      params: { ocr_engine: ocrEngine },
       headers: {
         'Content-Type': 'multipart/form-data',
       },
@@ -253,6 +233,12 @@ export const receiptsApi = {
   },
   getBatchStatus: (batchId: string) => api.get<BatchReceiptStatus>(`/api/receipts/batch/${batchId}`),
   getBatchExpenses: (batchId: string) => api.get<Expense[]>(`/api/receipts/batch/${batchId}/expenses`),
+};
+
+export const agentApi = {
+  ask: (question: string) => api.post<{ task_id: string }>('/api/agent/query', { question }),
+  getAnswer: (taskId: string) =>
+    api.get<TaskOutcome<{ answer: string; sql: string | null }>>(`/api/agent/query/${taskId}`),
 };
 
 export const productsApi = {

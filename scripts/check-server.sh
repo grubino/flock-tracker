@@ -71,6 +71,37 @@ check "admin is not there" answers 404 https://localhost:8443/api/admin/users
 check "registration is not there" answers 404 -X POST https://localhost:8443/api/auth/register
 check "web pages are not there" answers 404 https://localhost:8443/
 
+# Only once scripts/setup-ai.sh has been run
+if [[ -f /etc/systemd/system/flock-tracker-ai.service ]]; then
+    echo "AI worker"
+    ai_pid="$(systemctl show -p MainPID --value flock-tracker-ai)"
+    query_url="$(sed -n 's/^AI_QUERY_DATABASE_URL=//p' /etc/flock-tracker/ai.env)"
+    # Run SQL as the role that model-written queries use. The password stays out of the arguments.
+    asks() {
+        URL="$query_url" /opt/flock-tracker/venv/bin/python -c \
+            'import os, sys, psycopg2; psycopg2.connect(os.environ["URL"]).cursor().execute(sys.argv[1])' "$1"
+    }
+    check "the worker is running" test "$ai_pid" != 0
+    check "it runs as flockai" test "$(ps -o user:32= -p "$ai_pid" | tr -d ' ')" = flockai
+    check "its firewall rules are loaded" nft list table inet flock_tracker_ai
+    check "it reaches PostgreSQL" connect flockai 127.0.0.1 5432
+    check "it reaches Redis" connect flockai 127.0.0.1 6379
+    check "it reaches OpenRouter" connect flockai openrouter.ai 443
+    for port in 22 443 4000 5433 8000 8001 8080 8085 8443 18789; do
+        blocked flockai 127.0.0.1 "$port"
+    done
+    blocked flockai "$lan" 443
+    gateway="$(ip route show default | awk '{print $3; exit}')"
+    [[ -z "$gateway" ]] || blocked flockai "$gateway" 80
+    check "it cannot read the server's settings" not runuser -u flockai -- test -r /etc/flock-tracker/flock-tracker.env
+    check "the server cannot read the OpenRouter key" not runuser -u flocktracker -- test -r /etc/flock-tracker/ai.env
+    check "the tunnel account cannot either" not runuser -u flocktunnel -- test -r /etc/flock-tracker/ai.env
+    check "questions can read animals" asks "select count(*) from animals"
+    check "questions cannot read user accounts" not asks "select count(*) from users"
+    check "questions cannot read cameras" not asks "select count(*) from livestreams"
+    check "questions cannot change anything" not asks "set transaction read write; delete from animals where false"
+fi
+
 echo
 systemd-analyze security flock-tracker.service --no-pager | tail -n 1
 if (( failed )); then echo "SOMETHING FAILED. Keep the tunnel off."; exit 1; fi

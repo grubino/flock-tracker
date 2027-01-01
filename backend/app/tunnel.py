@@ -18,6 +18,7 @@ _ALLOWED_EXACT = {
 
 # Any method, on this path and below
 _ALLOWED_PREFIXES = (
+    "/api/agent/query",
     "/api/animals",
     "/api/breeds",
     "/api/care-schedules",

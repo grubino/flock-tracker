@@ -55,6 +55,13 @@ class LoginLimiter:
             self._memory[key] = (count + amount, expires)
             return count + amount
 
+    def spend(self, key: str, amount: int, limit: int, window: int) -> bool:
+        """The same counting for another limit. What is refused is not counted."""
+        if self._add(key, amount, window) <= limit:
+            return True
+        self._add(key, -amount, window)
+        return False
+
     def _keys(self, email: str, address: str, tunnel: bool):
         email = email.strip().lower()
         yield f"login:pair:{email}:{address}", PER_ACCOUNT_AND_ADDRESS

@@ -25,6 +25,7 @@ from app.services.auth import (
 )
 from app.limits import BodyLimitMiddleware
 from app.tunnel import TunnelGuardMiddleware
+from app.task_queue import QueueUnavailable
 
 # Parse command line arguments for log level
 parser = argparse.ArgumentParser(description='Flock Tracker API Server')
@@ -120,6 +121,11 @@ app.add_middleware(
 
 
 # Exception handlers
+@app.exception_handler(QueueUnavailable)
+async def queue_unavailable_handler(request: Request, exc: QueueUnavailable):
+    return JSONResponse(status_code=503, content={"detail": "The AI service is not available"})
+
+
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
     logger.error(f"Global exception: {exc}")

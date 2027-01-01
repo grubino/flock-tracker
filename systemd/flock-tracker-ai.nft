@@ -1,0 +1,27 @@
+# What the AI worker's account may connect to. A table of its own, beside the one in firewall.nft.
+# Installed as /etc/flock-tracker/firewall-ai.nft by scripts/setup-ai.sh, which overwrites it.
+
+# Replace the table if it is already there, without touching any other
+table inet flock_tracker_ai
+delete table inet flock_tracker_ai
+
+table inet flock_tracker_ai {
+	chain output {
+		type filter hook output priority filter; policy accept;
+		meta skuid "flockai" jump ai
+	}
+
+	chain ai {
+		ct state established,related accept
+		oifname "lo" tcp dport { 5432, 6379 } accept comment "PostgreSQL and Redis"
+		oifname "lo" udp dport 53 accept comment "name lookups"
+		oifname "lo" tcp dport 53 accept comment "name lookups"
+		oifname "lo" counter reject
+		# openrouter.ai is on the internet: nothing on this network or in containers
+		ip daddr { 0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16, 224.0.0.0/3 } counter reject
+		meta nfproto ipv4 tcp dport 443 accept
+		# A reset fails at once. The default refusal takes a second per IPv6 address.
+		meta l4proto tcp counter reject with tcp reset
+		counter reject
+	}
+}

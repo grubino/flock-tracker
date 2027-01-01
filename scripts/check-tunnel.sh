@@ -52,9 +52,15 @@ echo "With the app key: the staff app's routes, still behind the login"
 expect "the server answers" 200 -A "$app" "$base/api"
 expect "animals need a login" 401 -A "$app" "$base/api/animals"
 expect "locations need a login" 401 -A "$app" "$base/api/locations"
+got="$(status -A "$app" "$base/api/agent/query/none")"
+case "$got" in
+    401) echo "  ok    questions need a login" ;;
+    404) echo "  ok    questions are switched off" ;;
+    *) echo "  FAIL  /api/agent/query/none (got $got, wanted 401, or 404 when switched off)"; failed=1 ;;
+esac
 
 echo "With the app key: everything else is refused"
-for path in / /docs /openapi.json /download/apk /health /api/admin/users /api/agent/query \
+for path in / /docs /openapi.json /download/apk /health /api/admin/users /api/agent/query-stream \
     /api/%61dmin/users /api/animals/../admin/users /api/animals/%2e%2e/admin/users \
     "/api/animals/..%2fadmin/users" /API/admin/users //api/admin/users /api/livestreams; do
     got="$(status -A "$app" "$base$path")"

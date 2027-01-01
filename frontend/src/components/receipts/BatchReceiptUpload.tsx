@@ -1,13 +1,24 @@
 import React, { useState, useCallback, useEffect } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { receiptsApi } from '../../services/api';
 import type { BatchReceiptStatus } from '../../types';
 
+const itemButton: React.CSSProperties = {
+  backgroundColor: '#2196F3',
+  color: 'white',
+  padding: '6px 12px',
+  borderRadius: '4px',
+  textDecoration: 'none',
+  fontSize: '14px',
+};
+
 const BatchReceiptUpload: React.FC = () => {
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
-  const [ocrEngine, setOcrEngine] = useState<'tesseract' | 'easyocr' | 'got-ocr' | 'chandra' | 'paddleocr' | 'donut'>('got-ocr');
   const [isUploading, setIsUploading] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
-  const [batchId, setBatchId] = useState<string | null>(null);
+  // Kept in the address, so that coming back from reviewing a receipt finds the batch again
+  const [params, setParams] = useSearchParams();
+  const batchId = params.get('batch');
   const [batchStatus, setBatchStatus] = useState<BatchReceiptStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -15,9 +26,11 @@ const BatchReceiptUpload: React.FC = () => {
   useEffect(() => {
     if (!batchId) return;
 
-    const pollInterval = setInterval(async () => {
+    let gone = false;
+    const check = async () => {
       try {
         const response = await receiptsApi.getBatchStatus(batchId);
+        if (gone) return;
         setBatchStatus(response.data);
 
         // Stop polling when batch is completed or failed
@@ -27,9 +40,14 @@ const BatchReceiptUpload: React.FC = () => {
       } catch (err) {
         console.error('Error polling batch status:', err);
       }
-    }, 3000); // Poll every 3 seconds
+    };
+    const pollInterval = setInterval(check, 3000); // Poll every 3 seconds
+    check();
 
-    return () => clearInterval(pollInterval);
+    return () => {
+      gone = true;
+      clearInterval(pollInterval);
+    };
   }, [batchId]);
 
   const handleFileSelect = useCallback((files: FileList | null) => {
@@ -86,8 +104,8 @@ const BatchReceiptUpload: React.FC = () => {
     setError(null);
 
     try {
-      const response = await receiptsApi.batchUpload(selectedFiles, ocrEngine);
-      setBatchId(response.data.batch_id);
+      const response = await receiptsApi.batchUpload(selectedFiles);
+      setParams({ batch: response.data.batch_id }, { replace: true });
       setBatchStatus(batchStatus => ({ ...response.data, items: batchStatus?.items || [] }));
       setSelectedFiles([]);
     } catch (err) {
@@ -100,7 +118,7 @@ const BatchReceiptUpload: React.FC = () => {
   };
 
   const handleReset = () => {
-    setBatchId(null);
+    setParams({}, { replace: true });
     setBatchStatus(null);
     setSelectedFiles([]);
     setError(null);
@@ -125,7 +143,7 @@ const BatchReceiptUpload: React.FC = () => {
     <div style={{ maxWidth: '800px', margin: '0 auto', padding: '20px' }}>
       <h2>Batch Receipt Upload</h2>
       <p style={{ color: '#666', marginBottom: '20px' }}>
-        Upload multiple receipts for automatic OCR processing and expense creation
+        Upload several receipts at once. Each one is read for you; check it and save it as an expense.
       </p>
 
       {!batchId ? (
@@ -164,28 +182,6 @@ const BatchReceiptUpload: React.FC = () => {
                 Supports: JPG, PNG, PDF
               </p>
             </label>
-          </div>
-
-          {/* OCR Engine Selection */}
-          <div style={{ marginBottom: '20px' }}>
-            <label style={{ display: 'block', marginBottom: '10px', fontWeight: 'bold' }}>
-              OCR Engine:
-            </label>
-            <div style={{ display: 'flex', gap: '15px', flexWrap: 'wrap' }}>
-              {['got-ocr', 'donut', 'chandra', 'paddleocr', 'easyocr', 'tesseract'].map((engine) => (
-                <label key={engine} style={{ display: 'flex', alignItems: 'center', cursor: 'pointer' }}>
-                  <input
-                    type="radio"
-                    name="ocr-engine"
-                    value={engine}
-                    checked={ocrEngine === engine}
-                    onChange={(e) => setOcrEngine(e.target.value as typeof ocrEngine)}
-                    style={{ marginRight: '5px' }}
-                  />
-                  {engine}
-                </label>
-              ))}
-            </div>
           </div>
 
           {/* Selected Files List */}
@@ -348,25 +344,19 @@ const BatchReceiptUpload: React.FC = () => {
                           )}
                           {item.status === 'completed' && item.expense_id && (
                             <div style={{ color: '#388e3c', fontSize: '12px', marginTop: '5px' }}>
-                              Expense created (ID: {item.expense_id})
+                              Saved as an expense
                             </div>
                           )}
                         </div>
-                        {item.expense_id && (
-                          <a
-                            href={`/expenses/${item.expense_id}`}
-                            style={{
-                              backgroundColor: '#2196F3',
-                              color: 'white',
-                              padding: '6px 12px',
-                              borderRadius: '4px',
-                              textDecoration: 'none',
-                              fontSize: '14px',
-                            }}
-                          >
+                        {item.expense_id ? (
+                          <Link to={`/expenses/${item.expense_id}/edit`} style={itemButton}>
                             View Expense
-                          </a>
-                        )}
+                          </Link>
+                        ) : item.status === 'completed' && item.receipt_id ? (
+                          <Link to={`/expenses/new?receipt=${item.receipt_id}`} style={itemButton}>
+                            Review
+                          </Link>
+                        ) : null}
                       </li>
                     ))}
                   </ul>
@@ -375,8 +365,8 @@ const BatchReceiptUpload: React.FC = () => {
                 {/* Action Buttons */}
                 {batchStatus.status === 'completed' && (
                   <div style={{ marginTop: '30px', display: 'flex', gap: '10px' }}>
-                    <a
-                      href={`/receipts/batch/${batchId}/expenses`}
+                    <Link
+                      to="/expenses"
                       style={{
                         flex: 1,
                         backgroundColor: '#2196F3',
@@ -388,8 +378,8 @@ const BatchReceiptUpload: React.FC = () => {
                         fontSize: '16px',
                       }}
                     >
-                      View All Expenses
-                    </a>
+                      All Expenses
+                    </Link>
                     <button
                       onClick={handleReset}
                       style={{

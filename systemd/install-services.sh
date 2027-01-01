@@ -7,9 +7,7 @@ set -e
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SERVICE_FILES=(
     "redis-flock-tracker.service"
-    "llama-server.service"
     "flock-tracker-backend.service"
-    "flock-tracker-celery.service"
 )
 
 echo "Installing Flock Tracker systemd services..."
@@ -62,22 +60,16 @@ done
 echo
 echo "To start all services now:"
 echo "  sudo systemctl start redis-flock-tracker"
-echo "  sudo systemctl start llama-server"
 echo "  sudo systemctl start flock-tracker-backend"
-echo "  sudo systemctl start flock-tracker-celery"
 echo
 echo "Or start all at once:"
-echo "  sudo systemctl start redis-flock-tracker llama-server flock-tracker-backend flock-tracker-celery"
+echo "  sudo systemctl start redis-flock-tracker flock-tracker-backend"
 echo
 echo "To check status:"
 echo "  sudo systemctl status redis-flock-tracker"
-echo "  sudo systemctl status llama-server"
 echo "  sudo systemctl status flock-tracker-backend"
-echo "  sudo systemctl status flock-tracker-celery"
 echo
 echo "To view logs:"
 echo "  sudo journalctl -u redis-flock-tracker -f"
-echo "  sudo journalctl -u llama-server -f"
 echo "  sudo journalctl -u flock-tracker-backend -f"
-echo "  sudo journalctl -u flock-tracker-celery -f"
 echo

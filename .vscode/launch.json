@@ -53,57 +53,6 @@
             }
         },
         {
-            "name": "Python: Run OCR Tests Only",
-            "type": "debugpy",
-            "request": "launch",
-            "module": "pytest",
-            "args": [
-                "${workspaceFolder}/backend/tests/test_services",
-                "-k",
-                "ocr",
-                "-v"
-            ],
-            "cwd": "${workspaceFolder}/backend",
-            "console": "integratedTerminal",
-            "justMyCode": false,
-            "env": {
-                "PYTHONPATH": "${workspaceFolder}/backend"
-            }
-        },
-        {
-            "name": "Python: Debug Specific Test",
-            "type": "debugpy",
-            "request": "launch",
-            "module": "pytest",
-            "args": [
-                "${workspaceFolder}/backend/tests/test_services/test_ocr_service.py::TestOCRService::test_parse_receipt_complete",
-                "-v",
-                "-s"
-            ],
-            "cwd": "${workspaceFolder}/backend",
-            "console": "integratedTerminal",
-            "justMyCode": false,
-            "env": {
-                "PYTHONPATH": "${workspaceFolder}/backend"
-            }
-        },
-        {
-            "name": "Python: Run Integration Tests",
-            "type": "debugpy",
-            "request": "launch",
-            "module": "pytest",
-            "args": [
-                "${workspaceFolder}/backend/tests/test_services/test_ocr_integration.py",
-                "-v"
-            ],
-            "cwd": "${workspaceFolder}/backend",
-            "console": "integratedTerminal",
-            "justMyCode": false,
-            "env": {
-                "PYTHONPATH": "${workspaceFolder}/backend"
-            }
-        },
-        {
             "name": "Python: FastAPI Backend",
             "type": "debugpy",
             "request": "launch",

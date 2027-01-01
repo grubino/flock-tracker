@@ -4,14 +4,15 @@
 
 The server runs as `flocktracker`, an account that cannot log in, inside a systemd sandbox: a read-only
 system, no home directories, no Docker, and outbound connections only to PostgreSQL, Redis and the camera.
-The ngrok tunnel, if used, runs as a second account that can reach only ngrok and the server.
+The ngrok tunnel, if used, runs as a second account that can reach only ngrok and the server. The AI worker,
+if used, runs as a third, and is the only one that holds the OpenRouter key.
 
 | What | Where |
 |---|---|
 | Code and Python environment (root's) | `/opt/flock-tracker` |
 | Settings, certificate, firewall rules, tunnel config | `/etc/flock-tracker` |
 | Uploads | `/var/lib/flock-tracker/uploads` |
-| Services | `flock-tracker`, `flock-tracker-firewall`, `flock-tracker-ngrok`, `redis-flock-tracker` |
+| Services | `flock-tracker`, `flock-tracker-firewall`, `flock-tracker-ngrok`, `flock-tracker-ai`, `flock-tracker-ai-firewall`, `redis-flock-tracker` |
 
 Read a script before running it with `sudo`.
 
@@ -34,12 +35,24 @@ clean environment from `requirements.txt`, run the tests and `pip-audit`, and `p
 
 ### Going back
 
+Before an update, keep a copy of what is running:
+
 ```bash
-sudo scripts/rollback.sh
+sudo rm -rf /opt/flock-tracker.prev && sudo cp -a /opt/flock-tracker /opt/flock-tracker.prev
 ```
 
-This restarts the old services from the old checkout with the old Python environment. It works only while
-that checkout still has the old code, so update it after you are satisfied with the new server.
+To return to it:
+
+```bash
+sudo systemctl stop flock-tracker
+sudo systemctl disable --now flock-tracker-ai          # if installed; an older copy may not have it
+sudo mv /opt/flock-tracker /opt/flock-tracker.bad
+sudo mv /opt/flock-tracker.prev /opt/flock-tracker
+sudo systemctl start flock-tracker
+```
+
+`scripts/rollback.sh` is older: it goes back to the services that ran from a home directory, and works only
+while that checkout still has the code from before the sandbox.
 
 ### The tunnel
 
@@ -55,8 +68,8 @@ Use it only after the LAN server has run well for a few days.
 
 **Off switch:** `sudo systemctl disable --now flock-tracker-ngrok`. The LAN keeps working.
 
-Through the tunnel there is no admin, registration, live video, AI query or web pages, and customer
-accounts are refused.
+Through the tunnel there is no admin, registration, live video or web pages, and customer accounts are
+refused.
 
 ### Day to day
 
@@ -68,34 +81,54 @@ sudo systemctl reload flock-tracker-firewall         # after editing /etc/flock-
 
 A new camera, or a camera with a new address, must be added to `firewall.nft`.
 
-### Receipt scanning
+### AI: receipt reading and questions
 
-Off: the app does not offer receipt uploads and the server refuses them. Stored receipts can still be
-viewed. Turning it back on needs `RECEIPT_UPLOADS_ENABLED=true`, an app and web build with
-`VITE_RECEIPT_UPLOADS_ENABLED=true`, and a sandboxed Celery worker with the libraries in
-`requirements-ocr.txt`, which has not been written.
+Off until set up. A photographed receipt fills in an expense for you to check and save, and questions about
+the farm's records can be asked in plain words. Both use DeepSeek V4.1 Flash through OpenRouter.
+
+The server still cannot reach the internet. It queues the work, and `flock-tracker-ai` does it, running as
+`flockai`, with its own firewall (localhost PostgreSQL, Redis and DNS, and public port 443) and two database
+logins: one records what was read on a receipt, the other can only read the farm's records (not users,
+customers, orders or camera settings).
+
+1. At <https://openrouter.ai>: create a key with a credit limit, and in the privacy settings allow only
+   zero-data-retention endpoints and leave logging off.
+2. Update the server (`sudo scripts/deploy.sh`), then `sudo scripts/setup-ai.sh`, which asks for the key.
+3. `sudo scripts/check-server.sh` must say "All checks passed".
+4. Set `RECEIPT_UPLOADS_ENABLED=true` and `AGENT_ENABLED=true` in `/etc/flock-tracker/flock-tracker.env`,
+   `sudo systemctl restart flock-tracker`, and build the web and Android apps with
+   `VITE_RECEIPT_UPLOADS_ENABLED=true` and `VITE_AGENT_ENABLED=true`.
+
+**Off switch:** `sudo systemctl disable --now flock-tracker-ai`, and set the two settings to `false`.
+
+**What leaves the machine:** receipt pictures, shop names, the questions asked, the layout of the farm tables
+and the rows a question looks up. The firewall limits the worker by port, not by site, so a compromised
+worker could send what its database logins can read anywhere on port 443.
+
+A new table is closed to the AI until it is added to both `backend/app/ai/questions.py` and
+`systemd/ai-db-roles.sql`, and `setup-ai.sh` is run again.
+
+The model can be changed with `AI_MODEL` in `/etc/flock-tracker/ai.env`. It must accept pictures, structured
+output and tools, with zero data retention.
 
 ## Old setup (development layout)
 
 The rest of this page describes the earlier services, which run from a checkout in a home directory, the
-backend as root. Do not expose them to the internet. `flock-tracker-backend` and `flock-tracker-celery`
-must be stopped while the sandboxed server runs.
+backend as root. Do not expose them to the internet. `flock-tracker-backend` (and `flock-tracker-celery`,
+if an earlier version installed it) must be stopped while the sandboxed server runs.
 
 This directory also contains systemd service files to run those components on system startup.
 
 ### Services
 
 1. **redis-flock-tracker.service** - Redis server (Docker container)
-2. **llama-server.service** - llama.cpp server for LLM inference
-3. **flock-tracker-backend.service** - FastAPI backend server
-4. **flock-tracker-celery.service** - Celery workers for async tasks
+2. **flock-tracker-backend.service** - FastAPI backend server
 
 ## Prerequisites
 
 - Ubuntu server with systemd
 - Docker installed (for Redis)
 - Python virtual environment at `/home/greg/.flock-tracker-python-env`
-- Models directory at `/home/greg/models`
 - PostgreSQL database running
 
 ## Installation
@@ -118,15 +151,13 @@ Start all services:
 
 ```bash
 sudo systemctl start redis-flock-tracker
-sudo systemctl start llama-server
 sudo systemctl start flock-tracker-backend
-sudo systemctl start flock-tracker-celery
 ```
 
 Or start all at once:
 
 ```bash
-sudo systemctl start redis-flock-tracker llama-server flock-tracker-backend flock-tracker-celery
+sudo systemctl start redis-flock-tracker flock-tracker-backend
 ```
 
 ## Checking Status
@@ -135,9 +166,7 @@ Check individual service status:
 
 ```bash
 sudo systemctl status redis-flock-tracker
-sudo systemctl status llama-server
 sudo systemctl status flock-tracker-backend
-sudo systemctl status flock-tracker-celery
 ```
 
 ## Viewing Logs
@@ -148,14 +177,9 @@ View real-time logs:
 # Redis logs
 sudo journalctl -u redis-flock-tracker -f
 
-# llama.cpp logs
-sudo journalctl -u llama-server -f
-
 # Backend logs
 sudo journalctl -u flock-tracker-backend -f
 
-# Celery logs
-sudo journalctl -u flock-tracker-celery -f
 ```
 
 View recent logs (last 100 lines):
@@ -169,9 +193,7 @@ sudo journalctl -u flock-tracker-backend -n 100
 Stop all services:
 
 ```bash
-sudo systemctl stop flock-tracker-celery
 sudo systemctl stop flock-tracker-backend
-sudo systemctl stop llama-server
 sudo systemctl stop redis-flock-tracker
 ```
 
@@ -181,7 +203,6 @@ Restart individual services:
 
 ```bash
 sudo systemctl restart flock-tracker-backend
-sudo systemctl restart flock-tracker-celery
 ```
 
 ## Disabling Auto-Start
@@ -190,44 +211,20 @@ To prevent services from starting on boot:
 
 ```bash
 sudo systemctl disable redis-flock-tracker
-sudo systemctl disable llama-server
 sudo systemctl disable flock-tracker-backend
-sudo systemctl disable flock-tracker-celery
 ```
 
 ## Configuration
 
-### llama-server.service
+### Backend
 
-Edit the service file to change the model:
-
-```bash
-sudo nano /etc/systemd/system/llama-server.service
-```
-
-Change the `MODEL_FILE` environment variable:
-
-```ini
-Environment="MODEL_FILE=/home/greg/models/YourModel.gguf"
-```
-
-After editing, reload and restart:
-
-```bash
-sudo systemctl daemon-reload
-sudo systemctl restart llama-server
-```
-
-### Backend and Celery
-
-Both services load environment variables from `/home/greg/flock-tracker/.env`.
+The service loads environment variables from `/home/greg/flock-tracker/.env`.
 Edit that file to change configuration like database URL, ports, etc.
 
-After changing `.env`, restart the services:
+After changing `.env`, restart the service:
 
 ```bash
 sudo systemctl restart flock-tracker-backend
-sudo systemctl restart flock-tracker-celery
 ```
 
 ## Service Dependencies
@@ -235,7 +232,6 @@ sudo systemctl restart flock-tracker-celery
 The services are configured with dependencies:
 
 - **Backend** requires Redis and PostgreSQL
-- **Celery** requires Redis and optionally llama-server
 - Services will start in the correct order automatically
 
 ## Troubleshooting
@@ -270,7 +266,6 @@ Ensure the `greg` user has permission to access all required directories:
 ```bash
 ls -la /home/greg/flock-tracker/
 ls -la /home/greg/.flock-tracker-python-env/
-ls -la /home/greg/models/
 ```
 
 ### Python environment issues
@@ -279,7 +274,7 @@ Verify Python environment:
 
 ```bash
 /home/greg/.flock-tracker-python-env/bin/python --version
-/home/greg/.flock-tracker-python-env/bin/pip list | grep celery
+/home/greg/.flock-tracker-python-env/bin/pip list
 ```
 
 ## Uninstalling Services
@@ -288,16 +283,14 @@ To completely remove the services:
 
 ```bash
 # Stop all services
-sudo systemctl stop redis-flock-tracker llama-server flock-tracker-backend flock-tracker-celery
+sudo systemctl stop redis-flock-tracker flock-tracker-backend
 
 # Disable services
-sudo systemctl disable redis-flock-tracker llama-server flock-tracker-backend flock-tracker-celery
+sudo systemctl disable redis-flock-tracker flock-tracker-backend
 
 # Remove service files
 sudo rm /etc/systemd/system/redis-flock-tracker.service
-sudo rm /etc/systemd/system/llama-server.service
 sudo rm /etc/systemd/system/flock-tracker-backend.service
-sudo rm /etc/systemd/system/flock-tracker-celery.service
 
 # Reload systemd
 sudo systemctl daemon-reload
@@ -309,22 +302,18 @@ Check if services are enabled for startup:
 
 ```bash
 systemctl is-enabled redis-flock-tracker
-systemctl is-enabled llama-server
 systemctl is-enabled flock-tracker-backend
-systemctl is-enabled flock-tracker-celery
 ```
 
 Check if services are running:
 
 ```bash
 systemctl is-active redis-flock-tracker
-systemctl is-active llama-server
 systemctl is-active flock-tracker-backend
-systemctl is-active flock-tracker-celery
 ```
 
 View all Flock Tracker services:
 
 ```bash
-systemctl list-units "redis-flock-tracker*" "llama-server*" "flock-tracker-*"
+systemctl list-units "redis-flock-tracker*" "flock-tracker-*"
 ```

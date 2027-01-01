@@ -4,7 +4,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Camera24Regular, Document24Regular } from '@fluentui/react-icons';
 import api, { expensesApi, receiptsApi, vendorsApi } from '../services/api';
 import { ExpenseCategory } from '../types';
-import type { Expense, ExpenseCreateRequest, ExpenseLineItemCreate } from '../types';
+import type { Expense, ExpenseCreateRequest, ExpenseLineItemCreate, Receipt } from '../types';
+import { findVendor, readReceipt, readingLineItems, storedReading, useReceiptToReview } from '../services/receiptReading';
 import StatusScreen from './StatusScreen';
 import Wizard, { type Step } from './Wizard';
 import { errorText, friendlyDate, localDate, sendOrQueue, titleCase, useExit } from './helpers';
@@ -14,31 +15,6 @@ import { RECEIPT_UPLOADS_ENABLED } from '../lib/features';
 const CATEGORIES = Object.values(ExpenseCategory);
 const AMOUNT = /^\d+(\.\d{1,2})?$/;
 const cleanAmount = (value: string) => value.replace(/[$,\s]/g, '');
-const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
-
-interface ReadResult {
-  amount?: string | number;
-  vendor_name?: string;
-  expense_date?: string;
-  line_items?: Array<{ description: string; amount: string | number }>;
-}
-
-/** Runs OCR and then expense extraction on an uploaded receipt. */
-async function readReceipt(receiptId: number, cancelled: () => boolean): Promise<ReadResult> {
-  const started = (await receiptsApi.process(receiptId, 'got-ocr')).data;
-  if (started.status === 'processing' && started.task_id) {
-    for (let attempt = 0; ; attempt += 1) {
-      await sleep(2000);
-      if (cancelled()) throw new Error('cancelled');
-      const task = (await receiptsApi.getTaskStatus(started.task_id)).data;
-      if (task.status === 'completed') break;
-      if (task.status === 'failed' || attempt >= 150) throw new Error('could not read');
-    }
-  }
-  const extracted = (await receiptsApi.extractExpense(receiptId)).data;
-  if (extracted.status !== 'success' || !extracted.expense_data) throw new Error('could not read');
-  return extracted.expense_data as ReadResult;
-}
 
 /** Kept out of the query cache, which is persisted to storage and cannot hold a Blob. */
 function ReceiptPhoto({ receiptId }: { receiptId: number }) {
@@ -71,30 +47,49 @@ export default function ExpenseWizard({ isEdit = false }: { isEdit?: boolean }) 
     queryFn: () => expensesApi.getById(Number(id)).then(res => res.data),
     enabled: isEdit,
   });
+  const review = useReceiptToReview();
 
   if (isEdit && !existing.data) return <StatusScreen error={existing.isError} />;
-  return <ExpenseSteps key={`${id}-${run}`} expense={existing.data} onAgain={() => setRun(n => n + 1)} />;
+  if (!isEdit && review.id !== null && !review.receipt) return <StatusScreen error={review.isError} />;
+  return (
+    <ExpenseSteps
+      key={`${id}-${review.id}-${run}`}
+      expense={existing.data}
+      reviewReceipt={isEdit ? undefined : review.receipt}
+      onAgain={() => setRun(n => n + 1)}
+    />
+  );
 }
 
-function ExpenseSteps({ expense, onAgain }: { expense?: Expense; onAgain: () => void }) {
+interface ExpenseStepsProps {
+  expense?: Expense;
+  /** A receipt that has already been read, to be checked and saved */
+  reviewReceipt?: Receipt;
+  onAgain: () => void;
+}
+
+function ExpenseSteps({ expense, reviewReceipt, onAgain }: ExpenseStepsProps) {
   const queryClient = useQueryClient();
   const exit = useExit('/expenses');
+  const reading = reviewReceipt ? storedReading(reviewReceipt) : null;
 
-  const [receiptId, setReceiptId] = useState<number | null>(expense?.receipt_id ?? null);
+  const [receiptId, setReceiptId] = useState<number | null>(expense?.receipt_id ?? reviewReceipt?.id ?? null);
   const [receiptState, setReceiptState] = useState<'idle' | 'sending' | 'reading'>('idle');
   const [receiptProblem, setReceiptProblem] = useState('');
-  const [amount, setAmount] = useState(expense?.amount != null ? String(expense.amount) : '');
-  const [category, setCategory] = useState<ExpenseCategory | null>(expense?.category ?? null);
-  const [description, setDescription] = useState(expense?.description ?? '');
+  const [amount, setAmount] = useState(expense?.amount != null ? String(expense.amount) : reading?.amount ?? '');
+  const [category, setCategory] = useState<ExpenseCategory | null>(expense?.category ?? reading?.category ?? null);
+  const [description, setDescription] = useState(expense?.description ?? reading?.description ?? '');
   const [vendor, setVendor] = useState<{ id: number; name: string } | null>(
     expense?.vendor ? { id: expense.vendor.id, name: expense.vendor.name } : null,
   );
   const [vendorSearch, setVendorSearch] = useState('');
   // A shop named on the receipt that is not in the list yet
   const [readVendor, setReadVendor] = useState('');
-  const [date, setDate] = useState(expense?.expense_date.slice(0, 10) ?? localDate());
-  const [notes, setNotes] = useState(expense?.notes ?? '');
-  const [items, setItems] = useState<ExpenseLineItemCreate[]>(expense?.line_items ?? []);
+  const [date, setDate] = useState(expense?.expense_date.slice(0, 10) ?? reading?.expense_date ?? localDate());
+  const [notes, setNotes] = useState(expense?.notes ?? reading?.notes ?? '');
+  const [items, setItems] = useState<ExpenseLineItemCreate[]>(
+    expense?.line_items ?? (reading ? readingLineItems(reading) : []),
+  );
   const [dirty, setDirty] = useState(false);
 
   // Bumped to abandon a receipt that is still being sent or read
@@ -118,6 +113,21 @@ function ExpenseSteps({ expense, onAgain }: { expense?: Expense; onAgain: () => 
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['vendors'] }),
   });
 
+  /** Selects the shop named on a receipt, or offers to add it. */
+  const takeVendorName = async (name: string, cancelled: () => boolean = () => false) => {
+    const found = await findVendor(name).catch(() => undefined);
+    if (cancelled()) return;
+    if (found) setVendor({ id: found.id, name: found.name });
+    else {
+      setVendorSearch(name);
+      setReadVendor(name);
+    }
+  };
+  const readVendorName = reading?.vendor_name;
+  useEffect(() => {
+    if (readVendorName) void takeVendorName(readVendorName);
+  }, [readVendorName]);
+
   const handleReceipt = async (file: File, finish: () => void) => {
     const mine = ++attempt.current;
     const cancelled = () => attempt.current !== mine;
@@ -139,25 +149,14 @@ function ExpenseSteps({ expense, onAgain }: { expense?: Expense; onAgain: () => 
     try {
       const result = await readReceipt(id, cancelled);
       if (cancelled()) return;
-      const total = cleanAmount(String(result.amount ?? ''));
-      if (total && !Number.isNaN(Number(total))) setAmount(Number(total).toFixed(2));
-      if (/^\d{4}-\d{2}-\d{2}/.test(result.expense_date ?? '')) setDate(result.expense_date!.slice(0, 10));
-      const lines = (result.line_items ?? []).map(i => ({ description: i.description, amount: String(i.amount) }));
-      if (lines.length > 0) {
-        setItems(lines);
-        setDescription(lines.length === 1 ? lines[0].description : 'Multiple items');
-      }
-      if (result.vendor_name) {
-        const name = result.vendor_name;
-        const found = (await vendorsApi.getAll({ search: name })).data
-          .find(v => v.name.toLowerCase() === name.toLowerCase());
-        if (cancelled()) return;
-        if (found) setVendor({ id: found.id, name: found.name });
-        else {
-          setVendorSearch(name);
-          setReadVendor(name);
-        }
-      }
+      if (result.amount) setAmount(result.amount);
+      if (result.expense_date) setDate(result.expense_date);
+      if (result.description) setDescription(result.description);
+      if (result.notes) setNotes(result.notes);
+      setCategory(result.category);
+      if (result.line_items.length > 0) setItems(readingLineItems(result));
+      if (result.vendor_name) await takeVendorName(result.vendor_name, cancelled);
+      if (cancelled()) return;
       setReceiptState('idle');
       finish();
     } catch {
@@ -209,7 +208,7 @@ function ExpenseSteps({ expense, onAgain }: { expense?: Expense; onAgain: () => 
   if (save.isSuccess) {
     return (
       <DoneScreen title="Expense saved" queued={save.data.queued} onClose={exit}>
-        {!expense && <BigButton onClick={onAgain}>Add another</BigButton>}
+        {!expense && !reviewReceipt && <BigButton onClick={onAgain}>Add another</BigButton>}
         <BigButton variant="primary" onClick={exit}>Done</BigButton>
       </DoneScreen>
     );
@@ -368,16 +367,23 @@ function ExpenseSteps({ expense, onAgain }: { expense?: Expense; onAgain: () => 
 
   return (
     <Wizard
-      name={expense ? 'Edit expense' : 'Add expense'}
+      name={expense ? 'Edit expense' : reading ? 'Check the receipt' : 'Add expense'}
       steps={steps}
-      startAtReview={!!expense}
+      startAtReview={!!expense || !!reading}
       saveLabel={expense ? 'Save changes' : 'Save expense'}
       onSave={() => save.mutate()}
       saving={save.isPending}
       error={save.isError ? errorText(save.error) : null}
       dirty={dirty}
       onExit={exit}
-      reviewExtra={receiptId !== null && <ReceiptPhoto receiptId={receiptId} />}
+      reviewExtra={(
+        <>
+          {reading && !reading.expense_date && (
+            <Message kind="warning">No date was found on the receipt. Check the date.</Message>
+          )}
+          {receiptId !== null && <ReceiptPhoto receiptId={receiptId} />}
+        </>
+      )}
     />
   );
 }

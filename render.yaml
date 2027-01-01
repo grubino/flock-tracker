@@ -1,5 +1,5 @@
 services:
-  # Redis for Celery
+  # Redis for the task queue
   - type: redis
     name: flock-tracker-redis
     plan: starter  # Free tier available
@@ -30,27 +30,8 @@ services:
       - key: CORS_ORIGINS
         value: "*"  # Update with your frontend URL in production
 
-  # Celery Worker Service
-  - type: worker
-    name: flock-tracker-worker
-    env: docker
-    dockerfilePath: ./workers/Dockerfile
-    dockerContext: .
-    plan: starter
-    envVars:
-      # The worker loads the same settings, which refuse to start without a key. It does not
-      # sign or check logins, so this need not match the web service's.
-      - key: SECRET_KEY
-        generateValue: true
-      - key: DATABASE_URL
-        fromDatabase:
-          name: flock-tracker-db
-          property: connectionString
-      - key: REDIS_URL
-        fromService:
-          type: redis
-          name: flock-tracker-redis
-          property: connectionString
+  # Receipt reading and questions need a worker (celery -A app.ai.worker) that holds the
+  # OpenRouter key and its own database logins. It is not set up here: see systemd/README.md.
 
 databases:
   - name: flock-tracker-db

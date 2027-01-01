@@ -11,6 +11,11 @@ A comprehensive web application for tracking farm animals (sheep, chickens, bees
 - **Event Tracking**: Record health events, treatments, breeding, and more with detailed information
 - **Location Management**: Manage paddocks and locations with capacity tracking and animal movement
 - **Search & Filter**: Powerful search capabilities across all entities
+- **Expenses and receipts**: optionally, photograph a receipt and have the expense filled in for you
+- **Ask a question**: optionally, ask about your records in plain words
+
+The last two use a model on [OpenRouter](https://openrouter.ai) and are off by default; see
+[systemd/README.md](systemd/README.md#ai-receipt-reading-and-questions).
 - **Responsive UI**: Modern React interface that works on desktop, tablet, and mobile
 
 ## Tech Stack
@@ -47,7 +52,7 @@ A comprehensive web application for tracking farm animals (sheep, chickens, bees
 3. Install dependencies:
    ```bash
    pip install -r requirements.txt       # the server
-   pip install -r requirements-dev.txt   # also tests, and the optional OCR and AI libraries
+   pip install -r requirements-dev.txt   # also the test tools
    ```
 
 4. Configure environment:

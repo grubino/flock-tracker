@@ -17,8 +17,6 @@ class Settings(BaseSettings):
     # Database settings
     database_url: str = "sqlite:///./flock_tracker.db"
 
-    chandra_ocr_url: Optional[str] = None
-
     # Redis
     redis_url: Optional[str] = None
 
@@ -47,14 +45,10 @@ class Settings(BaseSettings):
     # Admin user settings
     admin_password: str = ""
 
-    # Uploading receipts and reading them with OCR. Off until the reading works well enough
-    # to keep. Turning it on also needs the background worker. Stored receipts stay viewable.
+    # Uploading receipts and having them read, and questions about the farm in plain words. Both
+    # need the AI worker (scripts/setup-ai.sh); the server itself calls no model.
     receipt_uploads_enabled: bool = False
-
-    # Natural-language database queries. The agent runs whatever SQL the model writes, so
-    # leave this off unless the database role it connects with is read-only.
     agent_enabled: bool = False
-    agent_llm_url: str = "http://localhost:8080"
 
     @model_validator(mode="after")
     def require_strong_secret_key(self):

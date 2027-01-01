@@ -135,7 +135,9 @@ def test_api_description_is_not_served(client):
 
 
 def test_database_agent_is_off(client, staff):
-    assert client.get("/api/agent/query-stream?question=hi", headers=staff).status_code == 404
+    # 405: only the web pages' catch-all, which answers GET, is at that address
+    assert client.post("/api/agent/query", json={"question": "hi"}, headers=staff).status_code in (404, 405)
+    assert client.get("/api/agent/query/some-task", headers=staff).status_code == 404
 
 
 # --- tokens and accounts -------------------------------------------------------------------
@@ -271,6 +273,11 @@ def test_tunnel_refuses_path_tricks(path):
     assert not allowed_through_tunnel("GET", path)
 
 
+@pytest.mark.parametrize("method, path", [("POST", "/api/agent/query"), ("GET", "/api/agent/query/some-task")])
+def test_tunnel_lets_questions_through(method, path):
+    assert allowed_through_tunnel(method, path)
+
+
 def test_tunnel_works_for_staff_and_not_for_customers(client, staff, customer):
     assert client.get("/api/animals", headers={**staff, **TUNNEL}).status_code == 200
     assert client.get("/api/animals", headers={**customer, **TUNNEL}).status_code == 403
@@ -357,19 +364,17 @@ def test_receipt_uploading_is_off(client, db, staff):
         ("/api/receipts/upload", {"files": files}),
         ("/api/receipts/batch-upload", {"files": {"files": files["file"]}}),
         (f"/api/receipts/{stored.id}/process", {}),
-        (f"/api/receipts/{stored.id}/extract-expense", {}),
     ):
         assert client.post(path, headers=staff, **kwargs).status_code == 503, path
     # what is already stored can still be seen
     assert client.get(f"/api/receipts/{stored.id}/image", headers=staff).status_code == 200
 
 
-def test_server_starts_without_the_ocr_libraries():
-    """The server install leaves them out (requirements.txt), so startup must not import them."""
+def test_server_starts_without_the_model_libraries():
+    """Only the AI worker calls a model, so the server's startup must not depend on these."""
     code = (
         "import sys\n"
-        "for name in ('torch', 'transformers', 'easyocr', 'paddle', 'paddleocr', 'pytesseract',\n"
-        "             'pdf2image', 'pandas', 'rapidfuzz', 'openai', 'langchain', 'langchain_community'):\n"
+        "for name in ('openai', 'pypdfium2'):\n"
         "    sys.modules[name] = None  # makes importing it fail\n"
         "import app.main\n"
     )

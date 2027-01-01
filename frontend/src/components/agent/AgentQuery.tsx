@@ -12,6 +12,8 @@ import {
   MessageBarTitle,
 } from '@fluentui/react-components';
 import { Send24Regular, ChatSparkle24Regular } from '@fluentui/react-icons';
+import { agentApi } from '../../services/api';
+import { failureMessage, waitForTask } from '../../services/tasks';
 
 const useStyles = makeStyles({
   container: {
@@ -68,21 +70,7 @@ const useStyles = makeStyles({
     borderRadius: tokens.borderRadiusMedium,
     fontSize: tokens.fontSizeBase300,
     lineHeight: '1.6',
-  },
-  stepsSection: {
-    backgroundColor: tokens.colorNeutralBackground2,
-    padding: tokens.spacingVerticalM,
-    borderRadius: tokens.borderRadiusMedium,
-  },
-  step: {
-    marginBottom: tokens.spacingVerticalM,
-    paddingBottom: tokens.spacingVerticalM,
-    borderBottom: `1px solid ${tokens.colorNeutralStroke2}`,
-    '&:last-child': {
-      marginBottom: 0,
-      paddingBottom: 0,
-      borderBottom: 'none',
-    },
+    whiteSpace: 'pre-wrap',
   },
 });
 
@@ -95,140 +83,37 @@ const EXAMPLE_QUESTIONS = [
   "What are the top 5 most expensive items we've purchased?",
 ];
 
-interface AgentStep {
-  action: string;
-  observation: string;
-}
-
 const AgentQuery: React.FC = () => {
   const styles = useStyles();
   const [question, setQuestion] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [status, setStatus] = useState<string | null>(null);
   const [sql, setSql] = useState<string | null>(null);
   const [answer, setAnswer] = useState<string | null>(null);
-  const [steps, setSteps] = useState<AgentStep[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const eventSourceRef = useRef<EventSource | null>(null);
 
-  // Cleanup on unmount
-  useEffect(() => {
-    return () => {
-      if (eventSourceRef.current) {
-        eventSourceRef.current.close();
-      }
-    };
-  }, []);
+  // Bumped to stop waiting, when the screen is left
+  const attempt = useRef(0);
+  useEffect(() => () => { attempt.current += 1; }, []);
 
   const handleSubmit = async () => {
-    if (!question.trim()) return;
+    if (!question.trim() || isLoading) return;
+    const mine = ++attempt.current;
+    const cancelled = () => attempt.current !== mine;
 
-    // Reset state
     setIsLoading(true);
-    setStatus(null);
     setSql(null);
     setAnswer(null);
-    setSteps([]);
     setError(null);
 
-    // Close any existing EventSource
-    if (eventSourceRef.current) {
-      eventSourceRef.current.close();
-    }
-
     try {
-      // Get auth token
-      const token = localStorage.getItem('auth_token');
-      if (!token) {
-        setError('Not authenticated. Please log in.');
-        setIsLoading(false);
-        return;
-      }
-
-      // Create EventSource for streaming
-      const encodedQuestion = encodeURIComponent(question);
-      const url = `/api/agent/query-stream?question=${encodedQuestion}`;
-
-      // EventSource doesn't support custom headers, so we'll use a different approach
-      // We'll use fetch with ReadableStream instead
-      const response = await fetch(url, {
-        method: 'GET',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-        },
-      });
-
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
-      }
-
-      const reader = response.body?.getReader();
-      if (!reader) {
-        throw new Error('Response body is not readable');
-      }
-
-      const decoder = new TextDecoder();
-      let buffer = '';
-
-      while (true) {
-        const { done, value } = await reader.read();
-
-        if (done) {
-          break;
-        }
-
-        // Decode the chunk and add to buffer
-        buffer += decoder.decode(value, { stream: true });
-
-        // Process complete SSE messages
-        const lines = buffer.split('\n');
-        buffer = lines.pop() || ''; // Keep incomplete line in buffer
-
-        for (const line of lines) {
-          if (line.startsWith('data: ')) {
-            const data = line.slice(6);
-            try {
-              const event = JSON.parse(data);
-
-              switch (event.type) {
-                case 'status':
-                  setStatus(event.message);
-                  break;
-                case 'sql':
-                  setSql(event.query);
-                  setStatus('Executing SQL query...');
-                  break;
-                case 'answer':
-                  setAnswer(event.text);
-                  setStatus('Complete');
-                  break;
-                case 'steps':
-                  setSteps(event.steps || []);
-                  break;
-                case 'complete':
-                  setIsLoading(false);
-                  if (!event.success) {
-                    setError('Query completed with errors');
-                  }
-                  break;
-                case 'error':
-                  setError(event.message);
-                  setIsLoading(false);
-                  break;
-              }
-            } catch (e) {
-              console.error('Error parsing SSE data:', e);
-            }
-          }
-        }
-      }
-
-      setIsLoading(false);
+      const { task_id } = (await agentApi.ask(question.trim())).data;
+      const result = await waitForTask(() => agentApi.getAnswer(task_id).then(r => r.data), cancelled);
+      setAnswer(result.answer);
+      setSql(result.sql);
     } catch (err) {
-      console.error('Error querying agent:', err);
-      setError((err instanceof Error && err.message) || 'Failed to query the database');
-      setIsLoading(false);
+      if (!cancelled()) setError(failureMessage(err));
     }
+    if (!cancelled()) setIsLoading(false);
   };
 
   const handleExampleClick = (exampleQuestion: string) => {
@@ -246,8 +131,8 @@ const AgentQuery: React.FC = () => {
         </div>
 
         <Text block style={{ marginTop: tokens.spacingVerticalS }}>
-          Use natural language to query your flock tracker database. The AI agent will translate your question
-          into SQL and provide an answer.
+          Ask about your animals, events, care, expenses and products. An AI service looks up the answer,
+          so check anything that matters.
         </Text>
 
         <div className={styles.inputSection} style={{ marginTop: tokens.spacingVerticalL }}>
@@ -295,18 +180,16 @@ const AgentQuery: React.FC = () => {
         </div>
       </Card>
 
-      {(isLoading || status || answer || error) && (
+      {(isLoading || answer || error) && (
         <Card>
           <div className={styles.resultsSection}>
-            {/* Status */}
-            {isLoading && status && (
+            {isLoading && (
               <div className={styles.statusText}>
                 <Spinner size="tiny" />
-                <Text size={300}>{status}</Text>
+                <Text size={300}>Looking through your records…</Text>
               </div>
             )}
 
-            {/* Error */}
             {error && (
               <MessageBar intent="error">
                 <MessageBarBody>
@@ -316,17 +199,6 @@ const AgentQuery: React.FC = () => {
               </MessageBar>
             )}
 
-            {/* SQL Query */}
-            {sql && (
-              <div>
-                <Text weight="semibold" block style={{ marginBottom: tokens.spacingVerticalS }}>
-                  SQL Query:
-                </Text>
-                <div className={styles.sqlSection}>{sql}</div>
-              </div>
-            )}
-
-            {/* Answer */}
             {answer && (
               <div>
                 <Text weight="semibold" block style={{ marginBottom: tokens.spacingVerticalS }}>
@@ -336,31 +208,12 @@ const AgentQuery: React.FC = () => {
               </div>
             )}
 
-            {/* Intermediate Steps */}
-            {steps.length > 0 && (
+            {sql && (
               <div>
                 <Text weight="semibold" block style={{ marginBottom: tokens.spacingVerticalS }}>
-                  Reasoning Steps:
+                  How it was looked up:
                 </Text>
-                <div className={styles.stepsSection}>
-                  {steps.map((step, index) => (
-                    <div key={index} className={styles.step}>
-                      <Text size={200} weight="semibold" block>
-                        Step {index + 1}:
-                      </Text>
-                      {step.action && (
-                        <Text size={200} block style={{ marginTop: tokens.spacingVerticalXS }}>
-                          <strong>Action:</strong> {step.action}
-                        </Text>
-                      )}
-                      {step.observation && (
-                        <Text size={200} block style={{ marginTop: tokens.spacingVerticalXS }}>
-                          <strong>Observation:</strong> {step.observation}
-                        </Text>
-                      )}
-                    </div>
-                  ))}
-                </div>
+                <div className={styles.sqlSection}>{sql}</div>
               </div>
             )}
           </div>

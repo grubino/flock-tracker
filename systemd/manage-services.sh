@@ -4,9 +4,7 @@
 
 SERVICES=(
     "redis-flock-tracker"
-    "llama-server"
     "flock-tracker-backend"
-    "flock-tracker-celery"
 )
 
 show_usage() {
@@ -32,7 +30,7 @@ Examples:
 Individual service commands:
     sudo systemctl start redis-flock-tracker
     sudo systemctl status flock-tracker-backend
-    sudo journalctl -u flock-tracker-celery -f
+    sudo journalctl -u flock-tracker-backend -f
 EOF
 }
 
@@ -113,7 +111,7 @@ show_logs() {
     echo "Showing logs for all services (press Ctrl+C to exit)..."
     echo "========================================================="
     echo
-    journalctl -u redis-flock-tracker -u llama-server -u flock-tracker-backend -u flock-tracker-celery -f
+    journalctl -u redis-flock-tracker -u flock-tracker-backend -f
 }
 
 enable_services() {

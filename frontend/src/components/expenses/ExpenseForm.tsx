@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import {
   Card,
   Text,
@@ -20,12 +20,15 @@ import {
   TableHeaderCell,
   TableBody,
   TableCell,
-  Spinner
+  Spinner,
+  MessageBar,
+  MessageBarBody
 } from '@fluentui/react-components';
 import { Delete24Regular, Add24Regular } from '@fluentui/react-icons';
 import { expensesApi, vendorsApi } from '../../services/api';
 import { ExpenseCategory } from '../../types';
-import type { ExpenseCreateRequest, Expense, VendorCreateRequest, Receipt, OCRResult, ExpenseLineItemCreate } from '../../types';
+import type { ExpenseCreateRequest, Expense, VendorCreateRequest, Receipt, ReceiptReading, ExpenseLineItemCreate } from '../../types';
+import { findVendor, readingLineItems, storedReading, useReceiptToReview } from '../../services/receiptReading';
 import ReceiptUpload from '../receipts/ReceiptUpload';
 import ReceiptImageViewer from '../receipts/ReceiptImageViewer';
 import { RECEIPT_UPLOADS_ENABLED } from '../../lib/features';
@@ -33,6 +36,8 @@ import { RECEIPT_UPLOADS_ENABLED } from '../../lib/features';
 interface ExpenseFormInnerProps {
   expense?: Expense;
   isEdit?: boolean;
+  /** A receipt that has already been read, to be checked and saved */
+  reviewReceipt?: Receipt;
 }
 
 const useStyles = makeStyles({
@@ -115,28 +120,43 @@ const useStyles = makeStyles({
   },
 });
 
-const ExpenseFormInner: React.FC<ExpenseFormInnerProps> = ({ expense, isEdit = false }) => {
+const ExpenseFormInner: React.FC<ExpenseFormInnerProps> = ({ expense, isEdit = false, reviewReceipt }) => {
   const styles = useStyles();
   const navigate = useNavigate();
+  const location = useLocation();
   const queryClient = useQueryClient();
+  const reading = reviewReceipt ? storedReading(reviewReceipt) : null;
 
   const [selectedCategory, setSelectedCategory] = useState<string[]>(
-    expense?.category ? [expense.category] : [ExpenseCategory.FEED]
+    [expense?.category ?? reading?.category ?? ExpenseCategory.FEED]
   );
-  const [amount, setAmount] = useState(expense?.amount || '');
-  const [description, setDescription] = useState(expense?.description || '');
-  const [notes, setNotes] = useState(expense?.notes || '');
-  const [vendorSearchQuery, setVendorSearchQuery] = useState(expense?.vendor?.name || '');
+  const [amount, setAmount] = useState(expense?.amount || reading?.amount || '');
+  const [description, setDescription] = useState(expense?.description || reading?.description || '');
+  const [notes, setNotes] = useState(expense?.notes || reading?.notes || '');
+  const [vendorSearchQuery, setVendorSearchQuery] = useState(expense?.vendor?.name || reading?.vendor_name || '');
   const [selectedVendorId, setSelectedVendorId] = useState<number | null>(expense?.vendor_id || null);
   const [expenseDate, setExpenseDate] = useState(
-    expense?.expense_date ? expense.expense_date.split('T')[0] : new Date().toISOString().split('T')[0]
+    expense?.expense_date?.split('T')[0] ?? reading?.expense_date ?? new Date().toISOString().split('T')[0]
   );
-  const [showReceiptUpload, setShowReceiptUpload] = useState(!isEdit && RECEIPT_UPLOADS_ENABLED);
+  const [showReceiptUpload, setShowReceiptUpload] = useState(!isEdit && !reviewReceipt && RECEIPT_UPLOADS_ENABLED);
   const [lineItems, setLineItems] = useState<ExpenseLineItemCreate[]>(
-    expense?.line_items || []
+    expense?.line_items || (reading ? readingLineItems(reading) : [])
   );
-  const [receiptId, setReceiptId] = useState<number | null>(expense?.receipt_id || null);
-  const [receiptFilename, setReceiptFilename] = useState<string | undefined>(expense?.receipt?.filename);
+  const [receiptId, setReceiptId] = useState<number | null>(expense?.receipt_id || reviewReceipt?.id || null);
+  const [receiptFilename, setReceiptFilename] = useState<string | undefined>(expense?.receipt?.filename ?? reviewReceipt?.filename);
+
+  // What was read from the receipt the form was filled from
+  const [filledFrom, setFilledFrom] = useState<ReceiptReading | null>(reading);
+
+  const matchVendor = (name: string) => {
+    findVendor(name)
+      .then(found => { if (found) setSelectedVendorId(found.id); })
+      .catch(() => { /* it can still be picked by hand */ });
+  };
+  const readVendorName = reading?.vendor_name;
+  useEffect(() => {
+    if (readVendorName) matchVendor(readVendorName);
+  }, [readVendorName]);
 
   // Debounce vendor search
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState(vendorSearchQuery);
@@ -170,11 +190,16 @@ const ExpenseFormInner: React.FC<ExpenseFormInnerProps> = ({ expense, isEdit = f
     return vendors || [];
   }, [vendors, debouncedSearchQuery]);
 
+  const afterCreate = () => {
+    if (reviewReceipt && location.key !== 'default') navigate(-1);
+    else navigate('/expenses');
+  };
+
   const createMutation = useMutation({
     mutationFn: (data: ExpenseCreateRequest) => expensesApi.create(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['expenses'] });
-      navigate('/expenses');
+      afterCreate();
     },
   });
 
@@ -200,41 +225,23 @@ const ExpenseFormInner: React.FC<ExpenseFormInnerProps> = ({ expense, isEdit = f
     setVendorSearchQuery(vendorName);
   };
 
-  const handleReceiptComplete = (receipt: Receipt, ocrResult: OCRResult) => {
-    // Save receipt ID and filename
+  const handleReceiptComplete = (receipt: Receipt, result: ReceiptReading | null) => {
     setReceiptId(receipt.id);
     setReceiptFilename(receipt.filename);
+    setFilledFrom(result);
 
-    // Populate form with OCR data
-    if (ocrResult.vendor) {
-      setVendorSearchQuery(ocrResult.vendor);
-      // Try to find matching vendor
-      const matchingVendor = vendors?.find(v =>
-        v.name.toLowerCase() === ocrResult.vendor?.toLowerCase()
-      );
-      if (matchingVendor) {
-        setSelectedVendorId(matchingVendor.id);
+    if (result) {
+      setSelectedCategory([result.category]);
+      if (result.vendor_name) {
+        setVendorSearchQuery(result.vendor_name);
+        setSelectedVendorId(null);
+        matchVendor(result.vendor_name);
       }
-    }
-
-    if (ocrResult.total) {
-      setAmount(ocrResult.total);
-    }
-
-    if (ocrResult.date) {
-      setExpenseDate(ocrResult.date);
-    }
-
-    if (ocrResult.items.length > 0) {
-      // Set line items from OCR
-      const ocrLineItems = ocrResult.items.map(item => ({
-        description: item.description,
-        amount: item.amount,
-      }));
-      setLineItems(ocrLineItems);
-
-      // Use first item description or "Multiple items" for main description
-      setDescription(ocrResult.items.length === 1 ? ocrResult.items[0].description : 'Multiple items');
+      if (result.amount) setAmount(result.amount);
+      if (result.expense_date) setExpenseDate(result.expense_date);
+      if (result.description) setDescription(result.description);
+      if (result.notes) setNotes(result.notes);
+      if (result.line_items.length > 0) setLineItems(readingLineItems(result));
     }
 
     // Hide upload and show form
@@ -337,6 +344,14 @@ const ExpenseFormInner: React.FC<ExpenseFormInnerProps> = ({ expense, isEdit = f
               >
                 Upload Receipt Instead
               </Button>
+            )}
+            {filledFrom && (
+              <MessageBar intent={filledFrom.expense_date ? 'info' : 'warning'} style={{ marginTop: tokens.spacingVerticalS }}>
+                <MessageBarBody>
+                  Filled in from the receipt. Check it before saving.
+                  {!filledFrom.expense_date && ' No date was found on it.'}
+                </MessageBarBody>
+              </MessageBar>
             )}
             <form onSubmit={handleSubmit} className={styles.form}>
           <div className={styles.formGrid}>
@@ -566,6 +581,7 @@ const ExpenseFormInner: React.FC<ExpenseFormInnerProps> = ({ expense, isEdit = f
 const ExpenseForm: React.FC<{ isEdit?: boolean }> = ({ isEdit = false }) => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const review = useReceiptToReview();
 
   const { data: expense, isLoading, error } = useQuery({
     queryKey: ['expenses', id],
@@ -603,7 +619,24 @@ const ExpenseForm: React.FC<{ isEdit?: boolean }> = ({ isEdit = false }) => {
     );
   }
 
-  return <ExpenseFormInner expense={expense} isEdit={isEdit} />;
+  if (!isEdit && review.id !== null && !review.receipt) {
+    return (
+      <div style={{ padding: tokens.spacingVerticalXL, textAlign: 'center' }}>
+        {review.isError
+          ? <Text size={500} weight="semibold">Could not load that receipt</Text>
+          : <Spinner label="Loading receipt..." />}
+      </div>
+    );
+  }
+
+  return (
+    <ExpenseFormInner
+      key={review.id ?? 'new'}
+      expense={expense}
+      isEdit={isEdit}
+      reviewReceipt={isEdit ? undefined : review.receipt}
+    />
+  );
 };
 
 export default ExpenseForm;

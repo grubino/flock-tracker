@@ -26,15 +26,6 @@ class ReceiptResponse(ReceiptBase):
         from_attributes = True
 
 
-class OCRResult(BaseModel):
-    """Result of OCR processing"""
-    raw_text: str
-    vendor: Optional[str] = None
-    items: List[Dict[str, str]] = []
-    total: Optional[str] = None
-    date: Optional[str] = None
-
-
 class BatchReceiptItemResponse(BaseModel):
     """Response schema for individual batch receipt item"""
     id: int

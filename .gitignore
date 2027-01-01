@@ -11,3 +11,7 @@ backend/uploads/
 .env
 backups/
 
+
+# Keys in a file of their own, and editor leftovers
+*.env
+*.swp

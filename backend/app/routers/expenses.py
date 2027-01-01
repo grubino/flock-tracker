@@ -6,10 +6,19 @@ from app.database.database import get_db
 from app.schemas.expense import ExpenseCreate, ExpenseUpdate, ExpenseResponse
 from app.models.expense import Expense, ExpenseCategory
 from app.models.expense_line_item import ExpenseLineItem
+from app.models.batch_receipt import BatchReceiptItem
 from app.services.auth import get_current_active_user, require_user
 from app.models.user import User
 
 router = APIRouter(prefix="/expenses", tags=["expenses"])
+
+
+def _link_batch_receipt(db: Session, expense_id: int, receipt_id: Optional[int]):
+    """Note on a batch's receipt which expense it was saved as, if any."""
+    items = db.query(BatchReceiptItem)
+    items.filter(BatchReceiptItem.expense_id == expense_id).update({BatchReceiptItem.expense_id: None})
+    if receipt_id:
+        items.filter(BatchReceiptItem.receipt_id == receipt_id).update({BatchReceiptItem.expense_id: expense_id})
 
 
 @router.get("", response_model=List[ExpenseResponse])
@@ -62,6 +71,7 @@ def create_expense(
             db_line_item = ExpenseLineItem(**item_data.model_dump(), expense_id=db_expense.id)
             db.add(db_line_item)
 
+    _link_batch_receipt(db, db_expense.id, db_expense.receipt_id)
     db.commit()
     db.refresh(db_expense)
     return db_expense
@@ -106,6 +116,7 @@ def update_expense(
             db_line_item = ExpenseLineItem(**item_data.model_dump(), expense_id=expense_id)
             db.add(db_line_item)
 
+    _link_batch_receipt(db, db_expense.id, db_expense.receipt_id)
     db.commit()
     db.refresh(db_expense)
     return db_expense
@@ -122,6 +133,7 @@ def delete_expense(
     if not db_expense:
         raise HTTPException(status_code=404, detail="Expense not found")
 
+    _link_batch_receipt(db, expense_id, None)
     db.delete(db_expense)
     db.commit()
     return {"message": "Expense deleted successfully"}

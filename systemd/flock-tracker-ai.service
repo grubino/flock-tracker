@@ -1,0 +1,58 @@
+# The AI worker, boxed in like the server, under an account of its own. It is the only part that
+# may reach the internet, and the only one that holds the OpenRouter key.
+# Installed by scripts/setup-ai.sh. Its network limits are in flock-tracker-ai-firewall.service.
+[Unit]
+Description=Flock Tracker AI worker (sandboxed)
+After=network-online.target postgresql.service redis-flock-tracker.service flock-tracker-ai-firewall.service
+Wants=network-online.target redis-flock-tracker.service
+# Without its network limits it does not start
+Requires=flock-tracker-ai-firewall.service
+
+[Service]
+Type=simple
+User=flockai
+Group=flockai
+WorkingDirectory=/opt/flock-tracker/backend
+EnvironmentFile=/etc/flock-tracker/ai.env
+ExecStart=/opt/flock-tracker/venv/bin/celery -A app.ai.worker worker --loglevel=info
+Restart=on-failure
+RestartSec=5s
+# On stopping, the tasks in hand are finished first; they are limited to 180 seconds
+TimeoutStopSec=200
+SyslogIdentifier=flock-tracker-ai
+UMask=0077
+
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+
+# Read-only system, and nothing of the server's data
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+InaccessiblePaths=-/run/docker.sock -/run/containerd -/run/postgresql -/var/lib/flock-tracker
+
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LockPersonality=yes
+RemoveIPC=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+SystemCallErrorNumber=EPERM
+
+MemoryMax=1G
+TasksMax=128
+LimitNOFILE=1024
+
+[Install]
+WantedBy=multi-user.target

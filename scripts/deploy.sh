@@ -27,14 +27,17 @@ fi
 owner=()
 [[ $EUID -ne 0 ]] || owner=(--chown=root:root)
 
-running=
-if [[ "$DEST" == /opt/flock-tracker ]] && systemctl is-active --quiet "$SERVICE"; then
-    running=yes
-    units=("$SERVICE")
-    # Stopping the server stops the tunnel too, so bring both back
-    ! systemctl is-active --quiet "$SERVICE-ngrok" || units+=("$SERVICE-ngrok")
-    systemctl stop "$SERVICE"
-    trap 'systemctl start "${units[@]}"' EXIT   # also after a failure
+units=()
+if [[ "$DEST" == /opt/flock-tracker ]]; then
+    # Stopping the server stops the tunnel too. The AI worker runs from the same code and
+    # libraries. Bring back whichever of the three were running.
+    for unit in "$SERVICE" "$SERVICE-ngrok" "$SERVICE-ai"; do
+        ! systemctl is-active --quiet "$unit" || units+=("$unit")
+    done
+    if (( ${#units[@]} )); then
+        systemctl stop "${units[@]}"
+        trap 'systemctl start "${units[@]}"' EXIT   # also after a failure
+    fi
 fi
 
 install -d -m 755 "$DEST" "$DEST/backend"
@@ -57,4 +60,4 @@ if ! cmp -s "$DEST/backend/requirements.lock" "$DEST/venv/installed.lock"; then
 fi
 [[ ! -x "$DEST/venv/bin/python" ]] || "$DEST/venv/bin/python" -m compileall -q "$DEST/backend/app" "$DEST/backend/generated"
 
-echo "Deployed to $DEST${running:+, restarting $SERVICE}"
+echo "Deployed to $DEST${units[*]:+, restarting ${units[*]}}"
