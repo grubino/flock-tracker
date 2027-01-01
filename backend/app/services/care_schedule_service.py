@@ -1,7 +1,7 @@
 from sqlalchemy.orm import Session, joinedload
 from sqlalchemy import and_, or_
 from typing import List, Optional
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from app.models.care_schedule import (
     CareSchedule,
     CareCompletion,
@@ -121,7 +121,8 @@ class CareScheduleService:
         assigned_to_id: Optional[int] = None
     ) -> List[UpcomingTask]:
         """Get upcoming care tasks within the next N days"""
-        end_date = datetime.utcnow() + timedelta(days=days)
+        now = datetime.now(timezone.utc)
+        end_date = now + timedelta(days=days)
 
         query = self.db.query(CareSchedule).filter(
             and_(
@@ -137,11 +138,14 @@ class CareScheduleService:
 
         tasks = []
         for schedule in schedules:
-            now = datetime.utcnow()
-            days_until = (schedule.next_due_date - now).days
+            # A column with a time zone hands one back, a column without (SQLite) does not. Both are UTC.
+            due = schedule.next_due_date
+            if due.tzinfo is None:
+                due = due.replace(tzinfo=timezone.utc)
+            days_until = (due - now).days
 
             # Determine status
-            if schedule.next_due_date < now:
+            if due < now:
                 status = "OVERDUE"
             else:
                 status = "PENDING"

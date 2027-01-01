@@ -4,7 +4,9 @@
 #
 #   sudo scripts/deploy.sh      # first: the worker runs from /opt/flock-tracker
 #   sudo scripts/setup-ai.sh
-set -euo pipefail
+set -Eeuo pipefail
+# Never stop without saying so
+trap 'echo "ERROR: setup stopped at line $LINENO" >&2' ERR
 umask 022
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -12,8 +14,8 @@ ETC=/etc/flock-tracker
 APP=/opt/flock-tracker
 ENV="$ETC/ai.env"
 fail() { echo "ERROR: $*" >&2; exit 1; }
-# The last value of a name in a settings file, or nothing
-value() { sed -n "s/^$1=//p" "$2" 2> /dev/null | tail -n 1; }
+# The last value of a name in a settings file, or nothing. There is no ai.env the first time.
+value() { [[ ! -f "$2" ]] || sed -n "s/^$1=//p" "$2" | tail -n 1; }
 random() { python3 -c 'import secrets; print(secrets.token_urlsafe(32))'; }
 
 [[ $EUID -eq 0 ]] || fail "Run with sudo"
@@ -35,15 +37,18 @@ database="${database%%\?*}"
 key="$(value OPENROUTER_API_KEY "$ENV")"
 read -rsp "OpenRouter key${key:+ (Enter keeps the current one)}: " entered
 echo
+# A whole line copied from a settings file will do too
+entered="$(sed -E 's/^[[:space:]]*(export[[:space:]]+)?(OPENROUTER_API_KEY=)?//; s/["'\''[:space:]]//g' <<< "$entered")"
 key="${entered:-$key}"
-[[ "$key" =~ ^[A-Za-z0-9_-]{20,}$ ]] || fail "That does not look like an OpenRouter key"
+[[ "$key" =~ ^[A-Za-z0-9_-]{20,}$ ]] ||
+    fail "That does not look like an OpenRouter key (it starts sk-or-). Nothing was changed."
 
 # --- An account that cannot log in or use sudo
 id flockai &> /dev/null ||
     useradd --system --user-group --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin flockai
 
 # --- Database roles. Passwords are kept from last time if there are any.
-password_in() { sed -n "s#^$1=postgresql://[a-z_]*:\([^@]*\)@.*#\1#p" "$ENV" 2> /dev/null | tail -n 1; }
+password_in() { [[ ! -f "$ENV" ]] || sed -n "s#^$1=postgresql://[a-z_]*:\([^@]*\)@.*#\1#p" "$ENV" | tail -n 1; }
 ai_password="$(password_in DATABASE_URL)"
 query_password="$(password_in AI_QUERY_DATABASE_URL)"
 ai_password="${ai_password:-$(random)}"

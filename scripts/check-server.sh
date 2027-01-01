@@ -71,8 +71,16 @@ check "admin is not there" answers 404 https://localhost:8443/api/admin/users
 check "registration is not there" answers 404 -X POST https://localhost:8443/api/auth/register
 check "web pages are not there" answers 404 https://localhost:8443/
 
-# Only once scripts/setup-ai.sh has been run
-if [[ -f /etc/systemd/system/flock-tracker-ai.service ]]; then
+# Features that are on with no worker to do them would only fail in the app
+wants_ai() { grep -qiE '^(RECEIPT_UPLOADS_ENABLED|AGENT_ENABLED)=(true|1|yes|on)' /etc/flock-tracker/flock-tracker.env; }
+if [[ ! -f /etc/systemd/system/flock-tracker-ai.service ]]; then
+    echo "AI worker"
+    if wants_ai; then
+        check "set up, as the server has AI features switched on (sudo scripts/setup-ai.sh)" false
+    else
+        echo "  --    not set up, and the server has the AI features off"
+    fi
+else
     echo "AI worker"
     ai_pid="$(systemctl show -p MainPID --value flock-tracker-ai)"
     query_url="$(sed -n 's/^AI_QUERY_DATABASE_URL=//p' /etc/flock-tracker/ai.env)"

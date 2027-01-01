@@ -55,6 +55,16 @@ jobs:
         cache: 'pip'
         cache-dependency-path: backend/requirements*.txt
 
+    # The server installs only the locked list. The test tools bring more, which can hide a gap.
+    - name: Check that the locked libraries are enough on their own
+      working-directory: backend
+      env:
+        SECRET_KEY: test-secret-key-for-github-actions
+      run: |
+        python -m venv /tmp/locked
+        /tmp/locked/bin/pip install -q -r requirements.lock
+        /tmp/locked/bin/python -c "import kombu.transport.redis, app.main, app.ai.worker"
+
     - name: Install Python dependencies
       working-directory: backend
       run: |
