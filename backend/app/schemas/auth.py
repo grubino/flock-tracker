@@ -49,6 +49,7 @@ class Token(BaseModel):
 class TokenData(BaseModel):
     email: Optional[str] = None
     role: Optional[UserRole] = None
+    pwd: Optional[str] = None  # which password the token was issued under
 
 
 class AuthResponse(BaseModel):

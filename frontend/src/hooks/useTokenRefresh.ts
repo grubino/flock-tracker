@@ -4,8 +4,8 @@ import axios from 'axios';
 const TOKEN_REFRESH_INTERVAL = 15 * 60 * 1000; // 15 minutes in milliseconds
 
 /**
- * Hook to automatically refresh the authentication token periodically
- * This keeps the user logged in as long as they're actively using the app
+ * Renews the login token on launch, every 15 minutes, and on coming back to the app. The server
+ * decides how long each token lasts; renewing restarts that clock.
  */
 export const useTokenRefresh = () => {
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
@@ -32,7 +32,8 @@ export const useTokenRefresh = () => {
           }
         );
 
-        if (response.data.access_token) {
+        // Not if someone signed out, or another person signed in, while this was on its way
+        if (response.data.access_token && localStorage.getItem('auth_token') === token) {
           // Update the token in localStorage
           localStorage.setItem('auth_token', response.data.access_token);
           console.log('[TokenRefresh] Token refreshed successfully');
@@ -49,8 +50,15 @@ export const useTokenRefresh = () => {
     // Set up periodic refresh
     intervalRef.current = setInterval(refreshToken, TOKEN_REFRESH_INTERVAL);
 
+    // Timers stop while Android has the app in the background, so renew on the way back too
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') refreshToken();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+
     // Cleanup on unmount
     return () => {
+      document.removeEventListener('visibilitychange', onVisible);
       if (intervalRef.current) {
         clearInterval(intervalRef.current);
       }

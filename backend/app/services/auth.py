@@ -1,3 +1,5 @@
+import hashlib
+import hmac
 from datetime import datetime, timedelta
 from typing import Optional
 import jwt
@@ -11,7 +13,7 @@ from app.config import settings
 from app.database.database import get_db
 from app.models.user import User, UserRole
 from app.schemas.auth import TokenData
-from app.tunnel import is_tunnel
+from app.tunnel import is_tunnel, on_tunnel_port
 
 logger = logging.getLogger(__name__)
 
@@ -21,7 +23,9 @@ pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 # JWT settings
 SECRET_KEY = settings.secret_key
 ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = 30
+# How long a login lasts without being renewed. The web pages and the app renew while in use.
+ACCESS_TOKEN_EXPIRE_MINUTES = 30  # web pages, on the farm network
+APP_TOKEN_EXPIRE_DAYS = 30  # the Android app, which comes through the tunnel
 
 # Security scheme. auto_error=False so that a missing token answers 401, not 403: the app
 # signs the user out on 401 only.
@@ -54,6 +58,31 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):
     return encoded_jwt
 
 
+def password_stamp(user: User) -> str:
+    """Changes when the password does, without giving the password hash away."""
+    return hmac.new(
+        SECRET_KEY.encode(), (user.hashed_password or "").encode(), hashlib.sha256
+    ).hexdigest()[:16]
+
+
+def token_claims(user: User) -> dict:
+    """What a login token says about its account."""
+    return {"sub": user.email, "role": user.role.value, "pwd": password_stamp(user)}
+
+
+def session_lifetime(request: Request) -> timedelta:
+    """How long a token issued for this request is good for."""
+    # The port, not is_tunnel(): that also trusts headers, which any caller can add.
+    if on_tunnel_port(request.scope):
+        return timedelta(days=APP_TOKEN_EXPIRE_DAYS)
+    return timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+
+
+def token_is_current(token_data: TokenData, user: User) -> bool:
+    """False for a token issued before the account's password last changed."""
+    return hmac.compare_digest(token_data.pwd or "", password_stamp(user))
+
+
 def verify_token(token: str, credentials_exception):
     """Verify and decode a JWT token"""
     try:
@@ -72,7 +101,7 @@ def verify_token(token: str, credentials_exception):
             except ValueError:
                 role = UserRole.customer  # Default fallback
 
-        token_data = TokenData(email=email, role=role)
+        token_data = TokenData(email=email, role=role, pwd=payload.get("pwd"))
     except jwt.PyJWTError:
         raise credentials_exception
     return token_data
@@ -185,6 +214,10 @@ async def get_current_user(
     user = get_user_by_email(db, email=token_data.email)
     if user is None:
         logger.warning(f"User not found for validated token: {token_data.email}")
+        raise credentials_exception
+
+    if not token_is_current(token_data, user):
+        logger.warning(f"Token from before a password change: {token_data.email}")
         raise credentials_exception
 
     # Customer accounts are for the farm network; the tunnel is for staff.

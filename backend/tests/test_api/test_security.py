@@ -21,7 +21,7 @@ from app.models.event import Event, EventType
 from app.models.receipt import Receipt
 from app.models.user import UserRole
 from app.routers import livestreams, necropsy_reports, photographs
-from app.services.auth import create_access_token, create_user
+from app.services.auth import create_access_token, create_user, password_stamp, token_claims
 from app.tunnel import allowed_through_tunnel, is_tunnel
 
 PASSWORD = "correct-horse-battery"
@@ -46,7 +46,7 @@ def make_user(db, role, email=None):
 
 
 def bearer(user, **claims):
-    token = create_access_token({"sub": user.email, "role": user.role.value, **claims})
+    token = create_access_token({**token_claims(user), **claims})
     return {"Authorization": f"Bearer {token}"}
 
 
@@ -149,7 +149,8 @@ def test_database_agent_is_off(client, staff):
 ])
 def test_bad_tokens_are_refused(client, db, claims, key):
     admin_user = make_user(db, UserRole.admin)
-    token = jwt.encode({"sub": admin_user.email, **claims}, key or settings.secret_key, "HS256")
+    claims = {"sub": admin_user.email, "pwd": password_stamp(admin_user), **claims}
+    token = jwt.encode(claims, key or settings.secret_key, "HS256")
     response = client.get("/api/admin/users", headers={"Authorization": f"Bearer {token}"})
     assert response.status_code == 401
 

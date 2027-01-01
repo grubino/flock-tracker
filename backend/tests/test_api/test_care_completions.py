@@ -4,12 +4,12 @@ from datetime import datetime, timedelta, timezone
 
 from app.models.care_schedule import CareSchedule
 from app.models.user import UserRole
-from app.services.auth import create_access_token, create_user
+from app.services.auth import create_access_token, create_user, token_claims
 
 
 def _auth(db) -> dict:
     user = create_user(db, "worker@example.com", "Worker", "pw-12345", role=UserRole.user)
-    token = create_access_token({"sub": user.email, "role": user.role.value})
+    token = create_access_token(token_claims(user))
     return {"Authorization": f"Bearer {token}"}
 
 

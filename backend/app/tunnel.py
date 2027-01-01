@@ -36,14 +36,19 @@ _ALLOWED_PREFIXES = (
 _FORWARDING_HEADERS = (b"x-forwarded-for", b"x-forwarded-host")
 
 
+def on_tunnel_port(scope) -> bool:
+    """Whether the request arrived on the tunnel's listener. A client cannot choose this."""
+    server = scope.get("server")
+    return bool(settings.tunnel_port and server and server[1] == settings.tunnel_port)
+
+
 def is_tunnel(scope) -> bool:
     """Whether the request came through the tunnel.
 
     The listening port is the reliable signal, because a client cannot choose it. The
     forwarding headers ngrok adds are a second one, in case it is pointed at the LAN port.
     """
-    server = scope.get("server")
-    if settings.tunnel_port and server and server[1] == settings.tunnel_port:
+    if on_tunnel_port(scope):
         return True
     return any(name in _FORWARDING_HEADERS for name, _ in scope.get("headers", []))
 

@@ -1,10 +1,10 @@
 """Registration must never let a caller choose their own role."""
 from app.models.user import User, UserRole
-from app.services.auth import create_access_token, create_user
+from app.services.auth import create_access_token, create_user, token_claims
 
 
 def _bearer(user: User) -> dict:
-    token = create_access_token({"sub": user.email, "role": user.role.value})
+    token = create_access_token(token_claims(user))
     return {"Authorization": f"Bearer {token}"}
 
 

@@ -8,7 +8,7 @@ import logging
 from app.database.database import get_db
 from app.models.livestream import Livestream
 from app.models.user import User, UserRole
-from app.services.auth import get_user_by_email, require_user, verify_token
+from app.services.auth import get_user_by_email, require_user, token_is_current, verify_token
 from app.services.stream_service import stream_service
 from app.services.stream_url import check_stream_url, hide_credentials
 from pydantic import BaseModel, field_validator
@@ -198,6 +198,8 @@ async def authenticate_websocket(websocket: WebSocket, db: Session) -> Optional[
         return None
     user = get_user_by_email(db, token_data.email)
     if not user or not user.is_active or user.role not in (UserRole.user, UserRole.admin):
+        return None
+    if not token_is_current(token_data, user):
         return None
     return user
 

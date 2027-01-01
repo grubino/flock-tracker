@@ -1,4 +1,3 @@
-from datetime import timedelta
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 import logging
@@ -10,7 +9,8 @@ from app.services.auth import (
     create_access_token,
     create_user,
     get_current_active_user,
-    ACCESS_TOKEN_EXPIRE_MINUTES
+    session_lifetime,
+    token_claims,
 )
 from app.models.user import User, UserRole
 from app.services.login_limiter import login_limiter
@@ -25,8 +25,12 @@ router = APIRouter(
 )
 
 
+def issue_token(user: User, request: Request) -> str:
+    return create_access_token(token_claims(user), expires_delta=session_lifetime(request))
+
+
 @router.post("/register", response_model=AuthResponse)
-async def register(user_data: UserCreate, db: Session = Depends(get_db)):
+async def register(user_data: UserCreate, request: Request, db: Session = Depends(get_db)):
     """Register a new user. Self-registered accounts are always customers."""
     try:
         # Create user
@@ -38,11 +42,7 @@ async def register(user_data: UserCreate, db: Session = Depends(get_db)):
             role=UserRole.customer
         )
 
-        # Create access token
-        access_token_expires = timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
-        access_token = create_access_token(
-            data={"sub": user.email, "role": user.role.value}, expires_delta=access_token_expires
-        )
+        access_token = issue_token(user, request)
 
         # Return user data and token
         return AuthResponse(
@@ -90,14 +90,9 @@ def login(user_credentials: UserLogin, request: Request, db: Session = Depends(g
     """Login with email and password"""
     user = check_login(user_credentials, request, db)
 
-    access_token_expires = timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
-    access_token = create_access_token(
-        data={"sub": user.email, "role": user.role.value}, expires_delta=access_token_expires
-    )
-
     return AuthResponse(
         user=UserResponse.model_validate(user),
-        token=access_token
+        token=issue_token(user, request)
     )
 
 
@@ -111,23 +106,15 @@ async def read_users_me(current_user: User = Depends(get_current_active_user)):
 def login_for_access_token(user_credentials: UserLogin, request: Request, db: Session = Depends(get_db)):
     """Login endpoint that returns just the token (for OAuth2 compatibility)"""
     user = check_login(user_credentials, request, db)
-    access_token_expires = timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
-    access_token = create_access_token(
-        data={"sub": user.email, "role": user.role.value}, expires_delta=access_token_expires
-    )
-    return {"access_token": access_token, "token_type": "bearer"}
+    return {"access_token": issue_token(user, request), "token_type": "bearer"}
 
 
 @router.post("/refresh", response_model=Token)
-async def refresh_access_token(current_user: User = Depends(get_current_active_user)):
+async def refresh_access_token(request: Request, current_user: User = Depends(get_current_active_user)):
     """Refresh the access token for the current user"""
     logger.debug(f"Token refresh requested for user: {current_user.email}")
 
-    access_token_expires = timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
-    access_token = create_access_token(
-        data={"sub": current_user.email, "role": current_user.role.value},
-        expires_delta=access_token_expires
-    )
+    access_token = issue_token(current_user, request)
 
     logger.debug(f"New token issued for user: {current_user.email}")
     return {"access_token": access_token, "token_type": "bearer"}

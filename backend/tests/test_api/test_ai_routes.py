@@ -14,7 +14,7 @@ from app.models.receipt import Receipt
 from app.models.user import UserRole
 from app.routers.agent import router as agent_router
 from app.services import ai_limits
-from app.services.auth import create_access_token, create_user, require_user
+from app.services.auth import create_access_token, create_user, require_user, token_claims
 
 
 def photo():
@@ -25,7 +25,7 @@ def photo():
 
 def token_for(db, role):
     user = create_user(db, f"{role.value}@example.com", role.value, "a long enough password", role=role)
-    return {"Authorization": f"Bearer {create_access_token({'sub': user.email, 'role': role.value})}"}
+    return {"Authorization": f"Bearer {create_access_token(token_claims(user))}"}
 
 
 @pytest.fixture
