@@ -32,6 +32,7 @@ import { findVendor, readingLineItems, storedReading, useReceiptToReview } from 
 import ReceiptUpload from '../receipts/ReceiptUpload';
 import ReceiptImageViewer from '../receipts/ReceiptImageViewer';
 import { RECEIPT_UPLOADS_ENABLED } from '../../lib/features';
+import { usePaymentAccounts } from '../../services/paymentAccounts';
 
 interface ExpenseFormInnerProps {
   expense?: Expense;
@@ -138,6 +139,17 @@ const ExpenseFormInner: React.FC<ExpenseFormInnerProps> = ({ expense, isEdit = f
   const [expenseDate, setExpenseDate] = useState(
     expense?.expense_date?.split('T')[0] ?? reading?.expense_date ?? new Date().toISOString().split('T')[0]
   );
+  // undefined: not chosen here, so a new expense takes the default account
+  const [chosenAccount, setChosenAccount] = useState<number | null | undefined>(
+    expense ? expense.payment_account_id ?? null : undefined
+  );
+  const paymentAccounts = usePaymentAccounts();
+  const paidFromId = chosenAccount === undefined
+    ? paymentAccounts.find(a => a.is_default)?.id ?? null
+    : chosenAccount;
+  const paidFromName = paidFromId === null
+    ? 'Not recorded'
+    : paymentAccounts.find(a => a.id === paidFromId)?.name ?? 'An account no longer in use';
   const [showReceiptUpload, setShowReceiptUpload] = useState(!isEdit && !reviewReceipt && RECEIPT_UPLOADS_ENABLED);
   const [lineItems, setLineItems] = useState<ExpenseLineItemCreate[]>(
     expense?.line_items || (reading ? readingLineItems(reading) : [])
@@ -293,6 +305,7 @@ const ExpenseFormInner: React.FC<ExpenseFormInnerProps> = ({ expense, isEdit = f
       notes: notes || undefined,
       vendor_id: selectedVendorId || undefined,
       receipt_id: receiptId || undefined,
+      payment_account_id: paymentAccounts.length > 0 ? paidFromId : undefined,
       expense_date: new Date(expenseDate).toISOString(),
       line_items: lineItems.length > 0 ? lineItems : undefined,
     };
@@ -446,6 +459,24 @@ const ExpenseFormInner: React.FC<ExpenseFormInnerProps> = ({ expense, isEdit = f
               </Combobox>
             </div>
           </div>
+
+          {paymentAccounts.length > 0 && (
+            <div className={styles.field}>
+              <Label htmlFor="paidFrom">Paid from</Label>
+              <Dropdown
+                id="paidFrom"
+                className={styles.dropdown}
+                value={paidFromName}
+                selectedOptions={[String(paidFromId ?? '')]}
+                onOptionSelect={(_, data) => setChosenAccount(data.optionValue ? Number(data.optionValue) : null)}
+              >
+                <Option value="">Not recorded</Option>
+                {paymentAccounts.map(account => (
+                  <Option key={account.id} value={String(account.id)}>{account.name}</Option>
+                ))}
+              </Dropdown>
+            </div>
+          )}
 
           <div className={styles.field}>
             <Label htmlFor="description" required>Description</Label>

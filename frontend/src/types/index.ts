@@ -281,6 +281,7 @@ export interface Expense {
   expense_date: string;
   vendor_id?: number;
   receipt_id?: number;
+  payment_account_id?: number | null;
   vendor?: Vendor;
   receipt?: ReceiptBrief;
   line_items: ExpenseLineItem[];
@@ -296,6 +297,7 @@ export interface ExpenseCreateRequest {
   expense_date: string;
   vendor_id?: number;
   receipt_id?: number;
+  payment_account_id?: number | null;
   line_items?: ExpenseLineItemCreate[];
 }
 
@@ -506,4 +508,54 @@ export interface LivestreamCreateRequest {
   is_active?: boolean;
   username?: string;
   password?: string;
+}
+
+/** An account farm expenses are paid from. */
+export interface PaymentAccount {
+  id: number;
+  name: string;
+  wave_account_id: string | null;
+  /** Wave gets its transactions from the bank, so they are matched there and never sent */
+  imported_by_wave: boolean;
+  is_default: boolean;
+  is_active: boolean;
+}
+
+export type WaveState = 'queued' | 'sending' | 'sent' | 'failed' | 'unknown' | 'done_in_wave';
+
+export interface WaveRow {
+  /** null once the expense has been deleted */
+  expense_id: number | null;
+  record_id: number | null;
+  state: WaveState | null;
+  error: string | null;
+  problems: string[];
+  /** Sent back with "send", so that only what was looked at goes out */
+  fingerprint: string | null;
+  paid_from: string | null;
+  date: string;
+  description: string;
+  amount: string;
+  lines: { category: ExpenseCategory | null; wave_category: string | null; amount: string }[];
+  kind?: 'incomplete' | 'failed' | 'unknown' | 'changed' | 'deleted';
+  /** What Wave was given, when the expense has changed since */
+  sent?: { date: string; amount: string };
+}
+
+export interface WaveOverview {
+  to_send: WaveRow[];
+  match: WaveRow[];
+  sending: WaveRow[];
+  attention: WaveRow[];
+  done: WaveRow[];
+  done_count: number;
+  start_date: string | null;
+}
+
+export interface WaveSetup {
+  start_date: string | null;
+  accounts: { id: string; name: string; type: string; subtype: string }[];
+  categories: Record<ExpenseCategory, string | null>;
+  payment_accounts: PaymentAccount[];
+  sync: { pending: boolean; finished_at: string | null; error: string | null };
 }

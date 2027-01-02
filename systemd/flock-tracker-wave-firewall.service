@@ -1,0 +1,14 @@
+# Limits what the Wave worker's account may connect to. It loads its own nftables table and
+# leaves every other rule alone.
+[Unit]
+Description=Flock Tracker Wave worker outbound network limits
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/flock-tracker/firewall-wave.nft
+ExecReload=/usr/sbin/nft -f /etc/flock-tracker/firewall-wave.nft
+ExecStop=/usr/sbin/nft delete table inet flock_tracker_wave
+
+[Install]
+WantedBy=multi-user.target

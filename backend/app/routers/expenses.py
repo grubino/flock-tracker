@@ -8,6 +8,8 @@ from app.models.expense import Expense, ExpenseCategory
 from app.models.expense_line_item import ExpenseLineItem
 from app.models.batch_receipt import BatchReceiptItem
 from app.models.vendor import Vendor
+from app.models.payment_account import PaymentAccount
+from app.services import wave
 from app.services.auth import get_current_active_user, require_user
 from app.models.user import User
 
@@ -20,6 +22,11 @@ def _link_batch_receipt(db: Session, expense_id: int, receipt_id: Optional[int])
     items.filter(BatchReceiptItem.expense_id == expense_id).update({BatchReceiptItem.expense_id: None})
     if receipt_id:
         items.filter(BatchReceiptItem.receipt_id == receipt_id).update({BatchReceiptItem.expense_id: expense_id})
+
+
+def _check_payment_account(db: Session, account_id: Optional[int]):
+    if account_id is not None and db.get(PaymentAccount, account_id) is None:
+        raise HTTPException(status_code=400, detail="There is no such paying account")
 
 
 @router.get("", response_model=List[ExpenseResponse])
@@ -60,6 +67,8 @@ def create_expense(
     # Extract line items before creating expense
     line_items_data = expense.line_items
     expense_data = expense.model_dump(exclude={'line_items'})
+
+    _check_payment_account(db, expense.payment_account_id)
 
     # Create expense
     db_expense = Expense(**expense_data)
@@ -103,6 +112,8 @@ def update_expense(
     if not db_expense:
         raise HTTPException(status_code=404, detail="Expense not found")
 
+    _check_payment_account(db, expense_update.payment_account_id)
+    wave.expense_changed(db, expense_id)
     update_data = expense_update.model_dump(exclude_unset=True, exclude={'line_items'})
     for field, value in update_data.items():
         setattr(db_expense, field, value)
@@ -135,6 +146,7 @@ def delete_expense(
         raise HTTPException(status_code=404, detail="Expense not found")
 
     _link_batch_receipt(db, expense_id, None)
+    wave.expense_deleted(db, expense_id)
     db.delete(db_expense)
     db.commit()
     return {"message": "Expense deleted successfully"}

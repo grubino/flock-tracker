@@ -15,6 +15,7 @@ OWNER_GROUP="$(id -gn "$SUDO_USER")"
 OLD="${OLD:-$(getent passwd "$SUDO_USER" | cut -d: -f6)/flock-tracker}"
 
 systemctl disable --now flock-tracker-ngrok 2> /dev/null || true
+systemctl disable --now flock-tracker-wave 2> /dev/null || true
 systemctl disable --now flock-tracker
 
 # Files added since the switch have database rows, so the old server needs them too

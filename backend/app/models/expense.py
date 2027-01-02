@@ -31,6 +31,7 @@ class Expense(Base):
     expense_date = Column(DateTime, nullable=False, index=True)
     vendor_id = Column(Integer, ForeignKey("vendors.id"), nullable=True)
     receipt_id = Column(Integer, ForeignKey("receipts.id"), nullable=True)
+    payment_account_id = Column(Integer, ForeignKey("payment_accounts.id"), nullable=True)
 
     # Timestamps
     created_at = Column(DateTime, default=func.now())
@@ -39,6 +40,7 @@ class Expense(Base):
     # Relationships
     vendor = relationship("Vendor", back_populates="expenses")
     receipt = relationship("Receipt", back_populates="expense")
+    payment_account = relationship("PaymentAccount")
     line_items = relationship("ExpenseLineItem", back_populates="expense", cascade="all, delete-orphan")
 
     def __repr__(self):

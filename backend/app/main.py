@@ -14,7 +14,7 @@ from app.config import settings
 # Server startup timestamp for cache invalidation
 SERVER_START_TIME = datetime.now().isoformat()
 from app.database.database import create_tables, SessionLocal
-from app.routers import animals_router, events_router, expenses_router, locations_router, photographs_router, auth_router, admin_router, vendors_router, receipts_router, products_router, orders_router, care_schedules_router, livestreams_router, agent_router, necropsy_reports_router, breeds_router
+from app.routers import animals_router, events_router, expenses_router, locations_router, photographs_router, auth_router, admin_router, vendors_router, receipts_router, products_router, orders_router, care_schedules_router, livestreams_router, agent_router, necropsy_reports_router, breeds_router, payment_accounts_router, wave_router
 from app.routers.livestreams import ws_router as livestreams_ws_router
 from app.models import *  # Import all models to ensure they're registered with SQLAlchemy
 from app.services.auth import (
@@ -151,6 +151,8 @@ app.include_router(orders_router, dependencies=signed_in)  # customers place and
 app.include_router(events_router, prefix="/api", dependencies=staff)
 app.include_router(expenses_router, prefix="/api", dependencies=staff)
 app.include_router(vendors_router, prefix="/api", dependencies=staff)
+app.include_router(payment_accounts_router, prefix="/api", dependencies=staff)
+app.include_router(wave_router, prefix="/api")  # admins only, and off unless WAVE_ENABLED
 app.include_router(receipts_router, prefix="/api", dependencies=staff)
 app.include_router(locations_router, prefix="/api", dependencies=staff)
 app.include_router(care_schedules_router, prefix="/api", dependencies=staff)

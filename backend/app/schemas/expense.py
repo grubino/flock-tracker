@@ -42,6 +42,7 @@ class ExpenseBase(BaseModel):
     expense_date: datetime
     vendor_id: Optional[int] = None
     receipt_id: Optional[int] = None
+    payment_account_id: Optional[int] = None
 
 
 class ExpenseCreate(ExpenseBase):
@@ -56,6 +57,7 @@ class ExpenseUpdate(BaseModel):
     expense_date: Optional[datetime] = None
     vendor_id: Optional[int] = None
     receipt_id: Optional[int] = None
+    payment_account_id: Optional[int] = None
     line_items: Optional[List[ExpenseLineItemCreate]] = None
 
 

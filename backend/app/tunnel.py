@@ -12,6 +12,7 @@ from app.config import settings
 _ALLOWED_EXACT = {
     ("GET", "/api"),
     ("GET", "/api/auth/me"),
+    ("GET", "/api/payment-accounts"),
     ("POST", "/api/auth/login"),
     ("POST", "/api/auth/refresh"),
 }

@@ -36,6 +36,7 @@ import LivestreamList from './components/livestreams/LivestreamList';
 import LivestreamForm from './components/livestreams/LivestreamForm';
 import LivestreamViewer from './components/livestreams/LivestreamViewer';
 import UserManagement from './components/admin/UserManagement';
+import WavePage from './components/wave/WavePage';
 import CustomerDashboard from './components/customer/CustomerDashboard';
 import { RoleGuard } from './components/auth/RoleGuard';
 import { useAuth } from './contexts/AuthContext';
@@ -52,7 +53,7 @@ import { AnimalsScreen, AnimalScreen } from './mobile/AnimalScreens';
 import { AddPhoto, MoveAnimal } from './mobile/AnimalActions';
 import { TasksScreen, TaskWizard } from './mobile/Tasks';
 import { HomeScreen, MoreScreen } from './mobile/HomeScreens';
-import { AGENT_ENABLED, RECEIPT_UPLOADS_ENABLED } from './lib/features';
+import { AGENT_ENABLED, RECEIPT_UPLOADS_ENABLED, WAVE_ENABLED } from './lib/features';
 
 const queryClient = createQueryClient();
 
@@ -421,6 +422,15 @@ const AppContent: React.FC = () => {
                       </RoleGuard>
                     </ProtectedRoute>
                   } />
+                  {WAVE_ENABLED && !isMobileApp && <Route path="/wave" element={
+                    <ProtectedRoute>
+                      <RoleGuard requiredRole="admin">
+                        <Layout>
+                          <WavePage />
+                        </Layout>
+                      </RoleGuard>
+                    </ProtectedRoute>
+                  } />}
                   {/* Screens that exist only in the Android app */}
                   {isMobileApp && (
                     <>

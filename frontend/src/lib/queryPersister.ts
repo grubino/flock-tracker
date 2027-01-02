@@ -1,4 +1,5 @@
 import { QueryClient } from '@tanstack/react-query';
+import type { Query } from '@tanstack/react-query';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { capacitorStorage } from './capacitorStorage';
 
@@ -65,8 +66,9 @@ export const persisterOptions = {
     // Don't persist mutations, only queries
     shouldDehydrateMutation: () => false,
 
-    // Persist all successful queries
-    shouldDehydrateQuery: () => true,
+    // Only queries that have data. One saved while still loading cannot be restored: it throws,
+    // and the whole saved cache is thrown away with it. A failed refresh keeps its older data.
+    shouldDehydrateQuery: (query: Query) => query.state.data !== undefined,
   },
 };
 

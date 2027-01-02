@@ -1,5 +1,5 @@
 import axios, { AxiosError } from 'axios';
-import type { Animal, Event, Location, AnimalLocation, AnimalCreateRequest, EventCreateRequest, LocationCreateRequest, Expense, ExpenseCreateRequest, Vendor, VendorCreateRequest, Receipt, ReceiptReading, TaskOutcome, Product, ProductCreateRequest, CareSchedule, CareScheduleCreateRequest, CareCompletion, CareCompletionCreateRequest, UpcomingTask, TaskSummary, BatchReceiptUpload, BatchReceiptStatus, Livestream, LivestreamCreateRequest, NecropsyReport, BreedComponent, Breed } from '../types';
+import type { Animal, Event, Location, AnimalLocation, AnimalCreateRequest, EventCreateRequest, LocationCreateRequest, Expense, ExpenseCreateRequest, Vendor, VendorCreateRequest, Receipt, ReceiptReading, TaskOutcome, Product, ProductCreateRequest, CareSchedule, CareScheduleCreateRequest, CareCompletion, CareCompletionCreateRequest, UpcomingTask, TaskSummary, BatchReceiptUpload, BatchReceiptStatus, Livestream, LivestreamCreateRequest, NecropsyReport, BreedComponent, Breed, PaymentAccount, WaveOverview, WaveSetup, ExpenseCategory } from '../types';
 import { offlineQueue } from './offlineQueue';
 import { getSignedInEmail } from './session';
 
@@ -75,6 +75,8 @@ api.interceptors.response.use(
         error.config.url?.includes('/login') ||
         error.config.url?.includes('/register') ||
         error.config.url?.includes('/agent/') ||
+        // Sending to the books must not happen later, behind the back of whoever pressed the button
+        error.config.url?.includes('/wave/') ||
         error.config.url?.endsWith('/process') ||
         (typeof contentType === 'string' && contentType.includes('multipart/form-data'));
 
@@ -186,6 +188,28 @@ export const expensesApi = {
   create: (expense: ExpenseCreateRequest) => api.post<Expense>('/api/expenses', expense),
   update: (id: number, expense: Partial<ExpenseCreateRequest>) => api.put<Expense>(`/api/expenses/${id}`, expense),
   delete: (id: number) => api.delete(`/api/expenses/${id}`),
+};
+
+export const paymentAccountsApi = {
+  getAll: () => api.get<PaymentAccount[]>('/api/payment-accounts'),
+};
+
+export const waveApi = {
+  overview: () => api.get<WaveOverview>('/api/wave/overview'),
+  setup: () => api.get<WaveSetup>('/api/wave/setup'),
+  send: (items: { expense_id: number; fingerprint: string }[]) =>
+    api.post<{ queued: number[]; refused: { expense_id: number; reason: string }[] }>('/api/wave/send', { items }),
+  markDone: (expenseId: number) => api.post('/api/wave/mark', { expense_id: expenseId }),
+  resend: (recordId: number) => api.post(`/api/wave/records/${recordId}/resend`),
+  confirmSent: (recordId: number) => api.post(`/api/wave/records/${recordId}/sent`),
+  acknowledge: (recordId: number) => api.post(`/api/wave/records/${recordId}/acknowledge`),
+  undo: (recordId: number) => api.delete(`/api/wave/records/${recordId}`),
+  refresh: () => api.post('/api/wave/refresh'),
+  setCategory: (category: ExpenseCategory, waveAccountId: string | null) =>
+    api.put('/api/wave/categories', { categories: { [category]: waveAccountId } }),
+  addAccount: (account: Omit<PaymentAccount, 'id'>) => api.post<PaymentAccount>('/api/wave/payment-accounts', account),
+  updateAccount: ({ id, ...account }: PaymentAccount) =>
+    api.put<PaymentAccount>(`/api/wave/payment-accounts/${id}`, account),
 };
 
 export const vendorsApi = {

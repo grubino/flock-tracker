@@ -14,6 +14,8 @@ from .livestreams import router as livestreams_router
 from .agent import router as agent_router
 from .necropsy_reports import router as necropsy_reports_router
 from .breeds import router as breeds_router
+from .payment_accounts import router as payment_accounts_router
+from .wave import router as wave_router
 
 __all__ = [
     "animals_router",
@@ -32,4 +34,6 @@ __all__ = [
     "agent_router",
     "necropsy_reports_router",
     "breeds_router",
+    "payment_accounts_router",
+    "wave_router",
 ]

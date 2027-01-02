@@ -11,6 +11,7 @@ import Wizard, { type Step } from './Wizard';
 import { errorText, friendlyDate, localDate, sendOrQueue, titleCase, useExit } from './helpers';
 import { BigButton, Choice, Choices, DateChoice, DoneScreen, Field, FileButton, Loading, Message } from './ui';
 import { RECEIPT_UPLOADS_ENABLED } from '../lib/features';
+import { usePaymentAccounts } from '../services/paymentAccounts';
 
 const CATEGORIES = Object.values(ExpenseCategory);
 const AMOUNT = /^\d+(\.\d{1,2})?$/;
@@ -90,6 +91,14 @@ function ExpenseSteps({ expense, reviewReceipt, onAgain }: ExpenseStepsProps) {
   const [items, setItems] = useState<ExpenseLineItemCreate[]>(
     expense?.line_items ?? (reading ? readingLineItems(reading) : []),
   );
+  // undefined: not chosen here, so a new expense takes the default account
+  const [chosenAccount, setChosenAccount] = useState<number | null | undefined>(
+    expense ? expense.payment_account_id ?? null : undefined,
+  );
+  const paymentAccounts = usePaymentAccounts();
+  const paidFromId = chosenAccount === undefined
+    ? paymentAccounts.find(a => a.is_default)?.id ?? null
+    : chosenAccount;
   const [dirty, setDirty] = useState(false);
 
   // Bumped to abandon a receipt that is still being sent or read
@@ -196,6 +205,7 @@ function ExpenseSteps({ expense, reviewReceipt, onAgain }: ExpenseStepsProps) {
         notes: notes || undefined,
         vendor_id: vendor?.id,
         receipt_id: receiptId ?? undefined,
+        payment_account_id: paymentAccounts.length > 0 ? paidFromId : undefined,
         expense_date: new Date(date).toISOString(),
         // An empty list on edit means "remove all items"
         line_items: expense || items.length > 0 ? items : undefined,
@@ -250,6 +260,29 @@ function ExpenseSteps({ expense, reviewReceipt, onAgain }: ExpenseStepsProps) {
       ),
     });
   }
+
+  const paidFromStep: Step = {
+    id: 'paid',
+    title: 'Paid from?',
+    autoAdvance: true,
+    blank: paidFromId === null,
+    summary: {
+      label: 'Paid from',
+      value: paidFromId === null
+        ? 'Not recorded'
+        : paymentAccounts.find(a => a.id === paidFromId)?.name ?? 'An account no longer in use',
+    },
+    content: nav => (
+      <Choices>
+        {paymentAccounts.map(account => (
+          <Choice key={account.id} title={account.name} selected={paidFromId === account.id}
+            onClick={() => { change(setChosenAccount)(account.id); nav.advance(); }} />
+        ))}
+        <Choice title="Not recorded" selected={paidFromId === null}
+          onClick={() => { change(setChosenAccount)(null); nav.advance(); }} />
+      </Choices>
+    ),
+  };
 
   steps.push(
     {
@@ -325,6 +358,7 @@ function ExpenseSteps({ expense, reviewReceipt, onAgain }: ExpenseStepsProps) {
         );
       },
     },
+    ...(paymentAccounts.length > 0 ? [paidFromStep] : []),
     {
       id: 'date',
       title: 'When?',

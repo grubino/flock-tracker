@@ -111,6 +111,30 @@ A new table is closed to the AI until it is added to both `backend/app/ai/questi
 The model can be changed with `AI_MODEL` in `/etc/flock-tracker/ai.env`. It must accept pictures, structured
 output and tools, with zero data retention.
 
+### Wave: sending expenses to the books
+
+Off until set up. The admin's Wave page lists expenses paid from accounts Wave does not import (to review
+and send) and those paid from accounts it does (to match by hand, never sent). Wave's API cannot read,
+change or delete what is there, so later corrections are made in Wave; the page points them out.
+
+The server still cannot reach the internet. It marks records as queued, and `flock-tracker-wave` sends them,
+running as `flockwave`, with its own firewall (localhost PostgreSQL and DNS, and public port 443) and a
+database login that sees only the `wave_*` tables.
+
+1. In Wave's developer portal, create an app and a full access token. **It has the full rights of your Wave
+   login, every business included.** Revoke it there if the machine is ever suspect.
+2. `sudo scripts/backup-db.sh && sudo scripts/migrate.sh`, then `sudo scripts/deploy.sh`.
+3. `sudo scripts/setup-wave.sh`, which asks for the token and which business to use.
+4. `sudo scripts/check-server.sh` must say "All checks passed".
+5. Add `WAVE_ENABLED=true` and `WAVE_START_DATE=YYYY-MM-DD` to `/etc/flock-tracker/flock-tracker.env`,
+   `sudo systemctl restart flock-tracker`, build the web app with
+   `VITE_WAVE_ENABLED=true` and deploy again. Rebuild the Android app too, for "Paid from".
+6. On the Wave page: refresh from Wave, choose a Wave category for each of ours, and add the paying accounts.
+
+Set the start date to the first day whose expenses are not in Wave yet.
+
+**Off switch:** `sudo systemctl disable --now flock-tracker-wave`, and set `WAVE_ENABLED=false`.
+
 ## Old setup (development layout)
 
 The rest of this page describes the earlier services, which run from a checkout in a home directory, the

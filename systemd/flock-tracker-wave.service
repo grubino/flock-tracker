@@ -1,0 +1,58 @@
+# The Wave worker, boxed in like the server, under an account of its own. It is the only part that
+# holds the Wave token, which has the full rights of the Wave login it came from.
+# Installed by scripts/setup-wave.sh. Its network limits are in flock-tracker-wave-firewall.service.
+[Unit]
+Description=Flock Tracker Wave worker (sandboxed)
+After=network-online.target postgresql.service flock-tracker-wave-firewall.service
+Wants=network-online.target
+# Without its network limits it does not start
+Requires=flock-tracker-wave-firewall.service
+
+[Service]
+Type=simple
+User=flockwave
+Group=flockwave
+WorkingDirectory=/opt/flock-tracker/backend
+EnvironmentFile=/etc/flock-tracker/wave.env
+ExecStart=/opt/flock-tracker/venv/bin/python -m app.wave.worker
+Restart=on-failure
+RestartSec=5s
+# On stopping, the expense in hand is finished first; a request gives up after 30 seconds
+TimeoutStopSec=60
+SyslogIdentifier=flock-tracker-wave
+UMask=0077
+
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+
+# Read-only system, and nothing of the server's data
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+InaccessiblePaths=-/run/docker.sock -/run/containerd -/run/postgresql -/var/lib/flock-tracker
+
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LockPersonality=yes
+RemoveIPC=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+SystemCallErrorNumber=EPERM
+
+MemoryMax=256M
+TasksMax=32
+LimitNOFILE=1024
+
+[Install]
+WantedBy=multi-user.target

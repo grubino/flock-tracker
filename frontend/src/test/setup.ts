@@ -3,7 +3,7 @@ import { cleanup } from '@testing-library/react';
 import { afterEach, vi } from 'vitest';
 
 // Create hoisted mocks to ensure they're applied before any imports
-const { mockOfflineQueue, mockAxios, mockApi, mockAnimalsApi, mockEventsApi, mockLocationsApi, mockExpensesApi, mockProductsApi, mockAgentApi } = vi.hoisted(() => {
+const { mockOfflineQueue, mockAxios, mockApi, mockAnimalsApi, mockEventsApi, mockLocationsApi, mockExpensesApi, mockPaymentAccountsApi, mockWaveApi, mockProductsApi, mockAgentApi } = vi.hoisted(() => {
   // Create mock axios instance
   const createMockAxiosInstance = () => {
     const instance: any = vi.fn(() => Promise.resolve({ data: {} }));
@@ -109,6 +109,23 @@ const { mockOfflineQueue, mockAxios, mockApi, mockAnimalsApi, mockEventsApi, moc
       update: vi.fn(() => Promise.resolve({ data: {} })),
       delete: vi.fn(() => Promise.resolve({ data: {} })),
     },
+    mockPaymentAccountsApi: {
+      getAll: vi.fn(() => Promise.resolve({ data: [] })),
+    },
+    mockWaveApi: {
+      overview: vi.fn(),
+      setup: vi.fn(),
+      send: vi.fn(),
+      markDone: vi.fn(),
+      resend: vi.fn(),
+      confirmSent: vi.fn(),
+      acknowledge: vi.fn(),
+      undo: vi.fn(),
+      refresh: vi.fn(),
+      setCategory: vi.fn(),
+      addAccount: vi.fn(),
+      updateAccount: vi.fn(),
+    },
     mockProductsApi: {
       getAll: vi.fn(() => Promise.resolve({ data: [] })),
       getById: vi.fn(() => Promise.resolve({ data: {} })),
@@ -142,6 +159,8 @@ vi.mock('../services/api', () => ({
   eventsApi: mockEventsApi,
   locationsApi: mockLocationsApi,
   expensesApi: mockExpensesApi,
+  paymentAccountsApi: mockPaymentAccountsApi,
+  waveApi: mockWaveApi,
   productsApi: mockProductsApi,
   agentApi: mockAgentApi,
 }));

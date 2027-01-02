@@ -30,8 +30,8 @@ owner=()
 units=()
 if [[ "$DEST" == /opt/flock-tracker ]]; then
     # Stopping the server stops the tunnel too. The AI worker runs from the same code and
-    # libraries. Bring back whichever of the three were running.
-    for unit in "$SERVICE" "$SERVICE-ngrok" "$SERVICE-ai"; do
+    # libraries, as does the Wave worker. Bring back whichever of the four were running.
+    for unit in "$SERVICE" "$SERVICE-ngrok" "$SERVICE-ai" "$SERVICE-wave"; do
         ! systemctl is-active --quiet "$unit" || units+=("$unit")
     done
     if (( ${#units[@]} )); then

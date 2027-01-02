@@ -25,7 +25,8 @@ import {
   ChatSparkle20Regular
 } from '@fluentui/react-icons';
 import { useAuth } from '../../contexts/AuthContext';
-import { AGENT_ENABLED, RECEIPT_UPLOADS_ENABLED } from '../../lib/features';
+import { AGENT_ENABLED, RECEIPT_UPLOADS_ENABLED, WAVE_ENABLED } from '../../lib/features';
+import { isMobileApp } from '../../mobile/platform';
 
 interface SideNavigationProps {
   isOpen: boolean;
@@ -228,6 +229,12 @@ const SideNavigation: React.FC<SideNavigationProps> = ({ isOpen, onClose }) => {
       icon: <Settings20Regular />,
       requiresRole: 'admin' as const,
     },
+    ...(WAVE_ENABLED && !isMobileApp ? [{
+      path: '/wave',
+      label: 'Wave',
+      icon: <Money20Regular />,
+      requiresRole: 'admin' as const,
+    }] : []),
   ];
 
   const handleNavClick = () => {

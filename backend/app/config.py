@@ -1,3 +1,4 @@
+from datetime import date
 from typing import List, Optional
 from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -49,6 +50,11 @@ class Settings(BaseSettings):
     # need the AI worker (scripts/setup-ai.sh); the server itself calls no model.
     receipt_uploads_enabled: bool = False
     agent_enabled: bool = False
+
+    # Sending expenses to Wave. Needs the Wave worker (scripts/setup-wave.sh), which holds the token.
+    wave_enabled: bool = False
+    # Expenses dated before this are never listed: they may already be in Wave.
+    wave_start_date: Optional[date] = None
 
     @model_validator(mode="after")
     def require_strong_secret_key(self):

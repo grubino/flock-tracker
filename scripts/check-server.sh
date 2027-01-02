@@ -110,6 +110,40 @@ else
     check "questions cannot change anything" not asks "set transaction read write; delete from animals where false"
 fi
 
+if [[ -f /etc/systemd/system/flock-tracker-wave.service ]]; then
+    echo "Wave worker"
+    wave_pid="$(systemctl show -p MainPID --value flock-tracker-wave)"
+    wave_url="$(sed -n 's/^DATABASE_URL=//p' /etc/flock-tracker/wave.env)"
+    # Run SQL as the worker's role. The password stays out of the arguments.
+    may() {
+        URL="$wave_url" /opt/flock-tracker/venv/bin/python -c \
+            'import os, sys, psycopg2; psycopg2.connect(os.environ["URL"]).cursor().execute(sys.argv[1])' "$1"
+    }
+    check "the worker is running" test "$wave_pid" != 0
+    check "it runs as flockwave" test "$(ps -o user:32= -p "$wave_pid" | tr -d ' ')" = flockwave
+    check "its firewall rules are loaded" nft list table inet flock_tracker_wave
+    check "it reaches PostgreSQL" connect flockwave 127.0.0.1 5432
+    check "it reaches Wave" connect flockwave gql.waveapps.com 443
+    for port in 22 443 4000 5433 6379 8000 8001 8080 8085 8443 18789; do
+        blocked flockwave 127.0.0.1 "$port"
+    done
+    blocked flockwave "$lan" 443
+    gateway="$(ip route show default | awk '{print $3; exit}')"
+    [[ -z "$gateway" ]] || blocked flockwave "$gateway" 80
+    check "it cannot read the server's settings" not runuser -u flockwave -- test -r /etc/flock-tracker/flock-tracker.env
+    check "the server cannot read the Wave token" not runuser -u flocktracker -- test -r /etc/flock-tracker/wave.env
+    check "the tunnel account cannot either" not runuser -u flocktunnel -- test -r /etc/flock-tracker/wave.env
+    ! id flockai &> /dev/null ||
+        check "the AI worker cannot either" not runuser -u flockai -- test -r /etc/flock-tracker/wave.env
+    check "it can read what is queued" may "select count(*) from wave_records"
+    check "it cannot read expenses" not may "select count(*) from expenses"
+    check "it cannot read user accounts" not may "select count(*) from users"
+    check "it cannot change what is queued" not may "update wave_records set payload = payload where false"
+elif grep -qiE '^WAVE_ENABLED=(true|1|yes|on)' /etc/flock-tracker/flock-tracker.env; then
+    echo "Wave worker"
+    check "set up, as the server has the Wave page switched on (sudo scripts/setup-wave.sh)" false
+fi
+
 echo
 systemd-analyze security flock-tracker.service --no-pager | tail -n 1
 if (( failed )); then echo "SOMETHING FAILED. Keep the tunnel off."; exit 1; fi
